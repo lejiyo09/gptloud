@@ -529,7 +529,7 @@ function render() {
 function drawGun(P) {
   if (!me.alive) return;
   const ag = AGENTS[P.ag], bx = Math.sin(me.bob) * 6, by = Math.abs(Math.cos(me.bob)) * 5 + me.kick * 10 + (me.reloadT > 0 ? 60 * Math.sin(Math.min(1, (2 - me.reloadT) / 2) * Math.PI) : 0);
-  const X = 360 + bx, Y = 236 + by;
+  const X = 335 + bx, Y = 236 + by;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
   R(30, 40, 150, 70, '#100E19'); R(34, 44, 142, 62, '#46536A'); R(34, 44, 142, 10, '#71839A');
   R(0, 52, 40, 24, '#100E19'); R(4, 56, 34, 16, '#252D40');
