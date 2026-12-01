@@ -44,7 +44,7 @@ const mirror4 = q => { const t = q.map(r => r + [...r].reverse().join('')); retu
 const mirrorLR = h => h.map(r => r + [...r].reverse().join(''));
 const Q_DM = ['###############','#..............','#.11..12.......','#.1....2...1...','#......2...1...','#..............','#....1...1222..','#.2..1....2....','#.2...........1','#.2..11.......1','#.......1......','#..1....12.....','#..1...........','#..........1233','#............33'];
 const Q_CTL = ['###############','#..............','#..11.....2....','#..1......2....','#.......1......','#..2...........','#..2....##.....','#.......#....1.','#...1..........','##.........2...','#.....1....2...','###..........1.','#ss#...........','#ss...1........','#ss............'];
-const H_HYB = ['###########','#bbb.......','#bbb.......','#bbb.......','#####......','#......1...','#..2.......','#..2...#...','#......#...','#.1........','#....11....','##.#.......','#..#...1...','#..#.......','#.....#....','#..2..#....','#..2.......','#........1.','###.#......','#...#......','#.1....##..','#.1........','#.....1....','#..#.......','#..#..2....','#..#..2..1.','#........1.','##.###.....','#.....#....','#..1..#....','#..........','#...1......','#.........p','#...1......','#..........','##.##..##..','#..........','#..1.......','#..........','#.....#####','#..........','#..aaaaaaaa','#..aaaaaaaa','###########'];
+const H_HYB = ['###########','#bbb.......','#bbb.......','#bbb.......','#####......','#......1...','#..2.......','#..2...#...','#......#...','#.1........','#....11....','##.#.......','#..#...1...','#..#.......','#.....#....','#..2..#....','#..2.......','#........1.','###.#......','#...#......','#.1....##..','#.1........','#.....1....','#..#.......','#..#..2....','#..#..2..1.','#........1.','##.###.....','#.....#....','#..1..#....','#..........','#...1......','#.........p','#...1......','#..........','##.##..##..','#..........','#..1.......','#..........','#..###.....','#..........','#..aaaaaaaa','#..aaaaaaaa','###########'];
 const H_SPK = ['################','#.......#...bbbb','#.......#...bbbb','#..11...#...bbbb','#..1....#.......','#.......##..#...','#..2.........#..','#..2..1......#..','#....x.......#..','#..1.....1......','#.......2.......','#..##########...','#..#.......#....','#..#..1....#..1.','#..#.......#....','#........#.#....','#..#.....#.#.11.','#..#.1...#......','#..#.....#......','#..#...######...','#..#.........#..','#..#..1......#..','#............1..','#..1....#.......','#..#....#.......','#..#....######..','#..#..........#.','#...............','#.......#...aaaa','#.......#...aaaa','#.......#...aaaa','################'];
 const MAPS = [
   {name:'아레나', mode:'dm', rows:mirror4(Q_DM)},
@@ -157,7 +157,7 @@ try { const v = JSON.parse(localStorage.getItem('eclash3') || '{}'); S.name = v.
 const save = () => { try { localStorage.setItem('eclash3', JSON.stringify({name: S.name, el: S.el, sens: S.sens, map: S.mapIdx})); } catch (e) {} };
 
 // ================= SIMULATION (호스트) =================
-const DIFF = [{react: .7, err: .06, turn: 3.5, burst: 3}, {react: .4, err: .03, turn: 6, burst: 4}, {react: .22, err: .015, turn: 10, burst: 6}];
+const DIFF = [{react: .7, err: .06, turn: 3.5, burst: 3}, {react: .48, err: .035, turn: 5.5, burst: 4}, {react: .22, err: .015, turn: 10, burst: 6}];
 const isFoe = (sim, a, b) => a.id !== b.id && (sim.mode === 'dm' || a.team !== b.team);
 const entFoe = (sim, e, q) => sim.mode === 'dm' ? q.id !== e.by : q.team !== e.team;
 function mkPlayer(r) {
@@ -557,7 +557,7 @@ function buildGun(i) {
   if (i === 4) { B(.06, .09, .26, lt, 0, 0, -.08); B(.055, .16, .07, dk, 0, -.1, .02); B(.02, .03, .06, ac, 0, .06, -.16); }
   if (i === 5) { B(.11, .13, .65, dk, 0, 0, -.12); B(.06, .06, .35, md, 0, .01, -.6); B(.12, .14, .16, or, 0, -.12, -.1); B(.06, .14, .07, dk, 0, -.1, .1); B(.08, .1, .22, md, 0, -.02, .3); B(.04, .03, .3, ac, 0, .08, -.1); }
   const flash = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({color: '#FFD16A'})); flash.position.set(0, .01, i === 2 ? -.95 : i === 4 ? -.25 : i === 1 ? -.45 : -.7); flash.visible = false; g.add(flash);
-  g.userData.flash = flash; g.visible = false; gunScene.add(g); return g;
+  g.userData.flash = flash; g.visible = false; g.scale.setScalar(.72); gunScene.add(g); return g;
 }
 const GUNS = WEP.map((_, i) => buildGun(i));
 const arm = new THREE.Mesh(new THREE.BoxGeometry(.09, .09, .4), new THREE.MeshLambertMaterial({color: '#FF663D'})); gunScene.add(arm);
@@ -740,7 +740,7 @@ function render(dt) {
   const scoped = W.scope && me.adsK > .9;
   GUNS.forEach((g, i) => g.visible = i === me.w && me.alive && !scoped);
   const g = GUNS[me.w], bx = Math.sin(me.bob) * .012 * (1 - me.adsK), by = Math.abs(Math.cos(me.bob)) * .012 * (1 - me.adsK), rlK = me.rl > 0 ? Math.sin(clamp(1 - me.rl / W.rl, 0, 1) * Math.PI) : 0;
-  g.position.set(.2 * (1 - me.adsK) + bx, -.2 + .08 * me.adsK - by - rlK * .25 - me.drawT * .6, -.45 + me.kick * .05 + .08 * me.adsK);
+  g.position.set(.22 * (1 - me.adsK) + bx, -.2 + .07 * me.adsK - by - rlK * .25 - me.drawT * .6, -.45 + me.kick * .05 + .08 * me.adsK);
   g.rotation.set(me.kick * .08 + rlK * .6, 0, 0);
   arm.visible = g.visible; arm.material.color.set(ELS[P.el].c); arm.position.set(g.position.x + .03, g.position.y - .12, g.position.z + .3);
   renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(gunScene, gunCam);
@@ -925,4 +925,5 @@ $('#bStart').onclick = () => {
 };
 $('#bLeave').onclick = () => { leaveNet(); S.inMatch = false; S.online = false; show('menu'); };
 
+window.__ec = {me, S, keys};
 preview(); show('menu'); requestAnimationFrame(frame);
