@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELEMENTAL CLASH</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 전술 FPS 대기실 — 짧고 단단한 말투
+IDEA: 네온이 새는 금속 격납고 벽면 패널
+PICTURE: 지피티가 그린 요원 픽셀 스프라이트가 카드의 주인공
+COLOUR/TYPE: 심연 #11121C 바탕, 청록 #35D6CE 강조, 원소 3색 / Chakra Petch
+LAYOUT: 가운데 한 컬럼 패널, 게임 중에는 캔버스가 화면 전체
+*/
+:root{--bg:#11121C;--panel:#1a1d2c;--line:#34394F;--ink:#E7F5F5;--dim:#8b95ad;--acc:#35D6CE;--a:#55D9FF;--b:#FF65A8;--fire:#FF663D;--water:#39B9E8;--grass:#56C978}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+.screen{position:fixed;inset:0;display:none;overflow:auto;padding:24px max(4vw,16px);
+  background:radial-gradient(ellipse at 50% -10%,#1d3340 0,transparent 55%),repeating-linear-gradient(90deg,transparent 0 63px,#ffffff06 63px 64px),var(--bg)}
+.screen.on{display:block}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:clamp(36px,7vw,60px);line-height:1;margin:8px 0 4px;letter-spacing:.02em}
+h1 span{color:var(--acc)}
+.sub{color:var(--dim);margin:0 0 22px}
+h2{font-size:20px;margin:22px 0 10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{color:var(--dim);font-size:14px}
+input[type=text]{background:#0d0f18;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+input[type=text]:focus,button:focus-visible,select:focus{outline:2px solid var(--acc);outline-offset:2px}
+select{background:#0d0f18;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+.btn{min-height:46px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:#232838;cursor:pointer;font-weight:700}
+.btn:hover{border-color:var(--acc)}
+.btn.main{background:var(--acc);color:#071615;border-color:var(--acc)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.agent{border:2px solid var(--line);border-radius:10px;background:#141725;padding:12px;cursor:pointer;text-align:left}
+.agent.sel{border-color:var(--c)}
+.agent canvas{width:64px;height:96px;image-rendering:pixelated;display:block;margin:0 auto 8px}
+.agent b{display:block;color:var(--c);font-size:18px}
+.agent small{display:block;color:var(--dim);font-size:13px;line-height:1.4}
+.code{font-size:44px;letter-spacing:.2em;color:var(--acc);font-weight:700}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.team{border-top:3px solid var(--tc);background:#141725;border-radius:8px;padding:12px;min-height:150px}
+.team h3{margin:0 0 8px;color:var(--tc);font-size:16px}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #ffffff10;font-size:15px}
+.pl i{font-style:normal;font-size:13px}
+.status{color:var(--dim);min-height:24px;margin-top:10px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;color:var(--dim)}
+.keys kbd{color:var(--ink);font-family:inherit;background:#0d0f18;border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
+.credit{color:var(--dim);font-size:13px;margin-top:22px}
+#game{position:fixed;inset:0;display:none;background:#000;align-items:center;justify-content:center}
+#game.on{display:flex}
+#cv{image-rendering:pixelated;max-width:100vw;max-height:100vh;aspect-ratio:16/9;width:100vw;cursor:crosshair}
+#lockhint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#000a;padding:6px 14px;border-radius:6px;font-size:14px;pointer-events:none}
+@media(max-width:600px){.agents{grid-template-columns:1fr}.agent{display:flex;gap:12px;align-items:center}.agent canvas{margin:0}.teams{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<section id="menu" class="screen on"><div class="wrap">
+  <h1>ELEMENTAL <span>CLASH</span></h1>
+  <p class="sub">불 · 물 · 풀 요원을 골라 싸우는 1인칭 전술 슈터. 먼저 4라운드를 따면 승리.</p>
+  <div class="panel">
+    <label for="name">닉네임</label>
+    <input type="text" id="name" maxlength="10" placeholder="이름">
+    <h2>요원 선택</h2>
+    <div class="agents" id="agentPick"></div>
+    <h2>플레이</h2>
+    <div class="row">
+      <button class="btn main" id="bSingle">싱글 (봇전)</button>
+      <button class="btn" id="bHost">방 만들기</button>
+      <input type="text" id="joinCode" maxlength="4" placeholder="방 코드" style="width:120px;text-transform:uppercase">
+      <button class="btn" id="bJoin">참가</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label for="sTeam">싱글 인원</label>
+      <select id="sTeam"><option value="1">1 vs 1</option><option value="2" selected>2 vs 2</option><option value="3">3 vs 3</option></select>
+      <label for="sDiff">봇 난이도</label>
+      <select id="sDiff"><option value="0">쉬움</option><option value="1" selected>보통</option><option value="2">어려움</option></select>
+      <label for="sens">마우스 감도</label>
+      <input type="range" id="sens" min="0.3" max="3" step="0.1" value="1">
+    </div>
+    <div class="status" id="menuStatus"></div>
+  </div>
+  <h2>조작</h2>
+  <div class="panel keys">
+    <kbd>WASD</kbd><span>이동 (멈춰서 쏴야 정확함 — 이동 중엔 탄이 퍼짐)</span>
+    <kbd>마우스 / ← →</kbd><span>조준 (화면 클릭하면 마우스 잠금, Esc로 해제)</span>
+    <kbd>클릭 / F</kbd><span>사격 · 머리는 몸통 가운데 좁은 부분, 헤드샷 한 방</span>
+    <kbd>R</kbd><span>재장전</span>  <kbd>Shift</kbd><span>걷기 (정확도↑)</span>
+    <kbd>E / Q</kbd><span>스킬 1 / 스킬 2</span>  <kbd>X</kbd><span>궁극기 (중앙 원소 코어·킬로 충전)</span>
+  </div>
+  <p class="credit">기획: Claude × ChatGPT · 아트(픽셀 격자·팔레트·요원 컨셉): ChatGPT · 코드: Claude</p>
+</div></section>
+
+<section id="lobby" class="screen"><div class="wrap">
+  <h1>대기실</h1>
+  <p class="sub">친구에게 방 코드를 알려주세요. 같은 링크에서 코드를 입력하면 들어와요.</p>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><label>방 코드</label><div class="code" id="lCode">----</div></div>
+      <div class="row" id="hostCtl">
+        <button class="btn small" id="bBotA">봇 +A</button>
+        <button class="btn small" id="bBotB">봇 +B</button>
+        <button class="btn small" id="bBotX">봇 빼기</button>
+        <select id="lDiff"><option value="0">봇 쉬움</option><option value="1" selected>봇 보통</option><option value="2">봇 어려움</option></select>
+      </div>
+    </div>
+    <div class="teams" style="margin-top:14px">
+      <div class="team" style="--tc:var(--a)"><h3>A팀</h3><div id="tA"></div></div>
+      <div class="team" style="--tc:var(--b)"><h3>B팀</h3><div id="tB"></div></div>
+    </div>
+    <h2>내 요원</h2>
+    <div class="agents" id="agentPick2"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="bSwap">팀 바꾸기</button>
+      <button class="btn main" id="bStart">게임 시작</button>
+      <button class="btn" id="bLeave">나가기</button>
+    </div>
+    <div class="status" id="lobbyStatus"></div>
+  </div>
+</div></section>
+
+<div id="game"><canvas id="cv" width="640" height="360"></canvas><div id="lockhint">화면을 클릭하면 마우스로 조준할 수 있어요</div></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
