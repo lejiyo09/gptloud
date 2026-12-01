@@ -45,7 +45,19 @@ const WEP = [
   {n:'산탄총 BRK-12',   auto:0, rate:.75,  dmg:13, hm:1.6, mag:6,  rl:2.3, hip:.07,  ads:.055, mv:.01,  kick:.05,  fov:65, pel:9, spd:1,    snd:'sg',  fall:[10,.35]},
   {n:'권총 P-1',        auto:0, rate:.17,  dmg:30, hm:2.5, mag:12, rl:1.2, hip:.012, ads:.004, mv:.01,  kick:.02,  fov:62, pel:1, spd:1.1,  snd:'pi'},
   {n:'경기관총 HV-60',  auto:1, rate:.085, dmg:24, hm:2.2, mag:60, rl:3.2, hip:.035, ads:.012, mv:.04,  kick:.008, fov:55, pel:1, spd:.85,  snd:'lmg', fall:[40,.8]},
+  {n:'리볼버 S-6',      auto:0, rate:.4,   dmg:55, hm:2.9, mag:6,  rl:2.2, hip:.014, ads:.005, mv:.02,  kick:.045, fov:60, pel:1, spd:1.05, snd:'sg',  fall:[30,.8]},
+  {n:'전투소총 BR-3',   auto:0, rate:.16,  dmg:36, hm:2.5, mag:20, rl:2.2, hip:.016, ads:.002, mv:.03,  kick:.018, fov:52, pel:1, spd:1,    snd:'ar'},
+  {n:'돌격소총 PH-5',   auto:1, rate:.09,  dmg:22, hm:4,   mag:30, rl:2,   hip:.017, ads:.003, mv:.025, kick:.009, fov:58, pel:1, spd:1,    snd:'smg', fall:[15,.85]},
+  {n:'마크스맨 MK-2',   auto:0, rate:1,    dmg:80, hm:2.5, mag:5,  rl:2.5, hip:.08,  ads:0,    mv:.06,  kick:.05,  fov:32, pel:1, spd:.95, snd:'sn',  scope:1},
+  {n:'쌍열권총 G-2',    auto:0, rate:.4,   dmg:12, hm:1.5, mag:2,  rl:1.7, hip:.06,  ads:.05,  mv:.01,  kick:.05,  fov:65, pel:7, spd:1.1,  snd:'sg',  fall:[8,.35]},
+  {n:'기관권총 FR-9',   auto:1, rate:.08,  dmg:20, hm:2.5, mag:13, rl:1.5, hip:.022, ads:.016, mv:.012, kick:.012, fov:64, pel:1, spd:1.1,  snd:'smg', fall:[15,.7]},
+  {n:'소음권총 GH-7',   auto:0, rate:.15,  dmg:30, hm:3.5, mag:15, rl:1.5, hip:.009, ads:.003, mv:.008, kick:.015, fov:60, pel:1, spd:1.1,  snd:'pi',  fall:[25,.8]},
 ];
+const SHOP = [{w: 10, c: 300, sec: 1}, {armor: 25, c: 400, n: '경량 방어구', d: '보호막 +25'}, {w: 11, c: 450, sec: 1}, {w: 12, c: 500, sec: 1}, {w: 6, c: 800, sec: 1}, {w: 9, c: 950}, {armor: 50, c: 1000, n: '중량 방어구', d: '보호막 +50'}, {w: 1, c: 1600}, {w: 3, c: 1850}, {w: 7, c: 2050}, {w: 0, c: 2900}, {w: 8, c: 2900}, {w: 5, c: 3200}, {w: 2, c: 4700}];
+const SECS = [4, 10, 11, 12, 6];
+const shopIdx = q => SHOP.findIndex(it => q.armor ? it.armor === q.armor : it.w === q.w);
+const PRIM = [0, 1, 2, 3, 5], PISTOL = 4;
+const WINFO = {10: ['근접 2발 산탄', [4, 1, 1, 5]], 11: ['연사 권총', [2, 4, 2, 5]], 12: ['정확한 헤드 권총', [3, 3, 3, 5]], 4: ['기본 권총', [2, 3, 2, 5]], 6: ['헤드 한 방 권총', [4, 2, 3, 4]], 7: ['정확한 반자동', [3, 3, 4, 3]], 8: ['헤드샷 특화 연사', [3, 5, 3, 3]], 9: ['저렴한 저격', [4, 1, 5, 3]], 0: ['만능형', [3, 4, 4, 3]], 1: ['근거리 연사 · 빠른 이동', [2, 5, 2, 5]], 2: ['한 방 · 정조준 필수', [5, 1, 5, 2]], 3: ['근접 폭딜', [5, 2, 1, 3]], 5: ['60발 탄창 · 느린 이동', [3, 4, 4, 1]]};
 const TEAMS = [{n:'A팀', c:'#55D9FF'}, {n:'B팀', c:'#FF65A8'}];
 const MODES = {
   hyb: {n:'혼합', d:'공격팀이 거점을 점령하면 화물이 열려요. 끝까지 호위하면 공격 승리.', c:'#FFD16A'},
@@ -206,7 +218,7 @@ const isFoe = (sim, a, b) => a.id !== b.id && (sim.mode === 'dm' || a.team !== b
 const entFoe = (sim, e, q) => sim.mode === 'dm' ? q.id !== e.by : q.team !== e.team;
 function mkPlayer(r) {
   return {id: r.id, name: r.name, team: r.team | 0, el: r.el | 0, bot: !!r.bot, dummy: r.dummy || null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: true, dashT: 0,
-    hp: 100, armor: 0, alive: false, kills: 0, deaths: 0, streak: 0, ult: 0, w: r.bot ? [0, 1, 5, 3][Math.floor(Math.random() * 4)] : 0, tp: 0, rT: 1,
+    hp: 100, armor: 0, alive: false, kills: 0, deaths: 0, streak: 0, ult: 0, w: 0, load: r.bot ? pick([0, 1, 5, 3, 0]) : (r.load ?? 0), next: null, sec: PISTOL, cr: 800, keep: 0, armorSave: 0, tp: 0, rT: 1,
     eff: {root: 0, slow: 0, burst: 0, stun: 0, od: 0, fort: 0, reveal: 0}, act: 0, lastHurt: -9, cd: [0, 0], ai: null, fl: 0};
 }
 function newSim(roster, mapIdx, diff) {
@@ -238,12 +250,17 @@ function spawnPlayer(sim, p) {
   p.x = pos.x; p.z = pos.z; p.y = colTop(p.x, p.z, R); p.vx = p.vy = p.vz = 0; p.dashT = 0;
   const tgt = sim.mode === 'hyb' || sim.mode === 'ctl' ? M.point : sim.mode === 'train' ? {x: 0, z: p.dummy ? 99 : -99} : {x: 0, z: 0};
   p.yaw = yawTo(tgt.x - p.x, tgt.z - p.z); p.pitch = 0;
-  p.hp = 100; p.armor = 0; p.alive = true; p.tp++; p.act = 0; for (const k in p.eff) p.eff[k] = 0; p.cd = [0, 0];
+  if (p.next) { p.load = p.next.w; if (p.next.s != null) p.sec = p.next.s; if (p.next.el !== p.el) { p.el = p.next.el; p.ult = 0; } p.next = null; }
+  if (p.bot && !p.dummy && sim.mode !== 'spk' && Math.random() < .3) p.load = pick([0, 1, 5, 3, 2]);
+  p.w = p.load >= 0 ? p.load : p.sec;
+  p.hp = 100; p.armor = sim.mode === 'spk' && p.keep ? p.armorSave : 0; p.alive = true; p.tp++; p.act = 0; for (const k in p.eff) p.eff[k] = 0; p.cd = [0, 0];
   p.ai = {path: [], pathT: 0, goal: null, goalT: 0, react: 0, seen: null, seenT: -9, aimErr: 0, fireT: 0, shots: 0, pause: 0, strafe: 1, strafeT: 0, ammo: WEP[p.w].mag, reload: 0, abT: rnd(2, 5), stuckT: 0, lx: p.x, lz: p.z, site: Math.random() < .5 ? 0 : 1};
 }
 function startRound(sim) {
-  sim.rnd++; sim.ents = []; sim.phase = 'pre'; sim.phaseT = sim.mode === 'spk' ? 5 : 4; sim.msg = '';
+  sim.rnd++; sim.ents = []; sim.phase = 'pre'; sim.phaseT = sim.mode === 'spk' ? 12 : 6; sim.msg = '';
+  if (sim.mode === 'spk') for (const p of sim.players) if (!p.keep) { p.load = -1; p.sec = PISTOL; p.armorSave = 0; }
   for (const p of sim.players) spawnPlayer(sim, p);
+  if (sim.mode === 'spk') for (const p of sim.players) { p.keep = 0; if (p.bot) botBuy(sim, p); }
   if (sim.mode === 'spk') {
     sim.tl = 100;
     const att = sim.players.filter(p => p.team === 0), c = att[Math.floor(Math.random() * att.length)];
@@ -252,8 +269,21 @@ function startRound(sim) {
   emit(sim, {k: 'round'});
 }
 function finish(sim, w, msg) { if (sim.phase === 'over') return; sim.phase = 'over'; sim.phaseT = 9; sim.win = w; sim.msg = msg; emit(sim, {k: 'round'}); }
+function buy(sim, p, i) {
+  const it = SHOP[i]; if (!it || p.cr < it.c) return false;
+  if (it.armor) { if (p.armor >= it.armor) return false; p.armor = it.armor; }
+  else if (it.sec) { if (p.sec === it.w) return false; p.sec = it.w; p.w = it.w; }
+  else { if (p.load === it.w) return false; p.load = it.w; p.w = it.w; }
+  p.cr -= it.c; return true;
+}
+function botBuy(sim, p) {
+  const want = p.cr >= 3900 ? [{w: pick([0, 8])}, {armor: 50}] : p.cr >= 2900 ? [{w: pick([0, 8])}] : p.cr >= 2050 ? [{w: 7}] : p.cr >= 1600 ? [{w: 1}] : p.cr >= 800 ? [{w: pick([6, 12])}] : p.cr >= 450 ? [{w: pick([11, 12])}] : [];
+  for (const q of want) buy(sim, p, shopIdx(q));
+}
 function roundEnd(sim, w, msg) {
   if (sim.phase !== 'live') return;
+  sim.ls = sim.ls || [0, 0]; sim.ls[w] = 0; sim.ls[1 - w]++;
+  for (const p of sim.players) { p.keep = p.alive ? 1 : 0; p.armorSave = p.armor; p.cr = Math.min(9000, p.cr + (p.team === w ? 3000 : 1900 + 500 * Math.min(2, sim.ls[1 - w] - 1))); }
   sim.score[w]++;
   if (sim.score[w] >= 5) finish(sim, w, TEAMS[w].n + (w === 0 ? '(공격)' : '(수비)') + ' 최종 승리!');
   else { sim.phase = 'end'; sim.phaseT = 4; sim.msg = msg; sim.win = w; for (const p of sim.players) p.ult = Math.min(100, p.ult + 20); }
@@ -270,8 +300,8 @@ function damage(sim, v, amt, byId, kind, head) {
   if (v.hp <= 0) kill(sim, v, by, head, kind);
 }
 function kill(sim, v, by, head, kind) {
-  v.alive = false; v.hp = 0; v.deaths++; v.streak = 0; v.rT = v.dummy ? 1.2 : sim.mode === 'dm' ? 2.5 : 5;
-  if (by && by !== v) { by.kills++; by.streak++; by.ult = Math.min(100, by.ult + 20); }
+  v.alive = false; v.hp = 0; v.deaths++; v.streak = 0; v.rT = v.dummy ? 1.2 : sim.mode === 'dm' ? 3 : 6;
+  if (by && by !== v) { by.kills++; by.streak++; by.ult = Math.min(100, by.ult + 20); if (sim.mode === 'spk' && by.team !== v.team) by.cr = Math.min(9000, by.cr + 200); }
   sim.kf.push({by: by ? by.name : '', bc: by ? colorOf(sim.mode, by) : '#fff', v: v.name, vc: colorOf(sim.mode, v), head: head ? 1 : 0, t: sim.time});
   if (sim.kf.length > 6) sim.kf.shift();
   emit(sim, {k: 'kill', by: by ? by.id : null, v: v.id, el: v.el, head: head ? 1 : 0, st: by ? by.streak : 0, x: r1(v.x), y: r1(v.y), z: r1(v.z)});
@@ -400,7 +430,7 @@ function modeStep(sim, dt) {
       if (c) {
         o.sx = c.x; o.sy = c.y; o.sz = c.z;
         const site = Math.hypot(c.x - M.siteA.x, c.z - M.siteA.z) < 4.5 ? 'A' : Math.hypot(c.x - M.siteB.x, c.z - M.siteB.z) < 4.5 ? 'B' : null;
-        if (site && c.act) { o.plant += dt; if (o.plant >= 3.5) { o.planted = 1; o.st = 40; o.site = site; o.carrier = null; o.plant = 0; emit(sim, {k: 'cap', msg: '스파이크 설치됨 — ' + site + ' 사이트'}); } } else o.plant = 0;
+        if (site && c.act) { o.plant += dt; if (o.plant >= 3.5) { o.planted = 1; o.st = 40; o.site = site; o.carrier = null; o.plant = 0; for (const q of sim.players) if (q.team === 0) q.cr = Math.min(9000, q.cr + 300); emit(sim, {k: 'cap', msg: '스파이크 설치됨 — ' + site + ' 사이트'}); } } else o.plant = 0;
       }
       if (sim.tl <= 0) roundEnd(sim, 1, '시간 종료 — 수비 승리');
     } else {
@@ -518,7 +548,7 @@ function botThink(sim, p, dt) {
 function snapshot(sim) {
   return {m: sim.mode, mi: sim.mapIdx, ph: sim.phase, pt: r1(sim.phaseT), tl: r1(Math.max(0, sim.tl)), sc: sim.score, tm: r1(sim.time), msg: sim.msg, win: sim.win,
     ps: sim.players.map(p => ({id: p.id, n: p.name, t: p.team, el: p.el, b: p.bot ? 1 : 0, dm: p.dummy ? 1 : 0, x: r2(p.x), y: r2(p.y), z: r2(p.z), yw: r2(p.yaw), pt: r2(p.pitch), hp: Math.ceil(p.hp), ar: Math.ceil(p.armor),
-      al: p.alive ? 1 : 0, k: p.kills, d: p.deaths, u: Math.floor(p.ult), tp: p.tp, w: p.w, rT: r1(p.rT), fl: p.fl > 0 ? 1 : 0,
+      al: p.alive ? 1 : 0, ld: p.load, se: p.sec, cr: p.cr, nx: p.next ? p.next.w : -1, ns: p.next ? p.next.s : -1, ne: p.next ? p.next.el : -1, k: p.kills, d: p.deaths, u: Math.floor(p.ult), tp: p.tp, w: p.w, rT: r1(p.rT), fl: p.fl > 0 ? 1 : 0,
       e: [r1(p.eff.root), r1(p.eff.slow), r1(p.eff.burst), r1(p.eff.stun), r1(p.eff.od), r1(p.eff.fort), r1(p.eff.reveal)]})),
     en: sim.ents.map(e => ({i: e.id, ty: e.ty, x: r2(e.x), y: r2(e.y || 0), z: r2(e.z), x2: e.x2 && r2(e.x2), z2: e.z2 && r2(e.z2), dx: e.dx, dz: e.dz, r: e.r, w: e.w, d: e.d, h: e.h, t: r1(e.t), tm: e.team, by: e.by})),
     o: Object.assign({}, sim.obj), kf: sim.kf};
@@ -607,15 +637,19 @@ function makeAvatar(q, mode, myTeam, big) {
 function buildGun(i) {
   const g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({color: c}), dk = L('#232a3a'), md = L('#46536A'), lt = L('#71839A'), ac = L('#35D6CE'), or = L('#FF9A42');
   const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); };
-  if (i === 0) { B(.08, .1, .55, md, 0, 0, -.1); B(.05, .05, .3, dk, 0, .01, -.5); B(.06, .14, .07, dk, 0, -.1, .02); B(.06, .16, .08, or, 0, -.11, -.16); B(.07, .08, .2, dk, 0, -.02, .25); B(.03, .04, .14, ac, 0, .07, -.05); }
-  if (i === 1) { B(.08, .11, .36, lt, 0, 0, -.05); B(.04, .04, .18, dk, 0, .01, -.32); B(.05, .22, .06, dk, 0, -.15, -.12); B(.06, .12, .07, dk, 0, -.09, .07); B(.03, .03, .2, ac, 0, .07, -.05); }
-  if (i === 2) { B(.07, .09, .75, dk, 0, 0, -.15); B(.035, .035, .45, md, 0, .01, -.7); B(.06, .06, .3, md, 0, .09, -.1); B(.075, .075, .04, ac, 0, .09, -.26); B(.06, .14, .07, dk, 0, -.1, .05); B(.07, .1, .25, md, 0, -.02, .3); }
-  if (i === 3) { B(.1, .1, .6, md, 0, 0, -.15); B(.06, .06, .5, dk, 0, -.03, -.35); B(.09, .07, .2, or, 0, -.08, -.35); B(.07, .14, .08, dk, 0, -.1, .05); B(.08, .1, .22, md, 0, -.02, .25); }
-  if (i === 4) { B(.06, .09, .26, lt, 0, 0, -.08); B(.055, .16, .07, dk, 0, -.1, .02); B(.02, .03, .06, ac, 0, .06, -.16); }
-  if (i === 5) { B(.11, .13, .65, dk, 0, 0, -.12); B(.06, .06, .35, md, 0, .01, -.6); B(.12, .14, .16, or, 0, -.12, -.1); B(.06, .14, .07, dk, 0, -.1, .1); B(.08, .1, .22, md, 0, -.02, .3); B(.04, .03, .3, ac, 0, .08, -.1); }
+  const sh = {6: 4, 7: 0, 8: 0, 9: 2, 10: 4, 11: 4, 12: 4}[i] ?? i; if (i >= 6) ac.color.set({6: '#FF9A42', 7: '#FFD16A', 8: '#FF65A8', 9: '#56C978', 10: '#FF663D', 11: '#FFE14A', 12: '#9BF0D8'}[i]);
+  if (i === 10) { B(.085, .085, .2, or, 0, .01, -.2); B(.03, .03, .05, dk, -.02, .01, -.31); B(.03, .03, .05, dk, .02, .01, -.31); }
+  if (i === 11) { B(.05, .22, .06, md, 0, -.18, .02); }
+  if (i === 12) { B(.045, .045, .2, dk, 0, .01, -.3); } if (i === 7) md.color.set('#5b4a3a'); if (i === 8) md.color.set('#2c3550'); if (i === 6) lt.color.set('#8a8f9c');
+  if (sh === 0) { B(.08, .1, .55, md, 0, 0, -.1); B(.05, .05, .3, dk, 0, .01, -.5); B(.06, .14, .07, dk, 0, -.1, .02); B(.06, .16, .08, or, 0, -.11, -.16); B(.07, .08, .2, dk, 0, -.02, .25); B(.03, .04, .14, ac, 0, .07, -.05); }
+  if (sh === 1) { B(.08, .11, .36, lt, 0, 0, -.05); B(.04, .04, .18, dk, 0, .01, -.32); B(.05, .22, .06, dk, 0, -.15, -.12); B(.06, .12, .07, dk, 0, -.09, .07); B(.03, .03, .2, ac, 0, .07, -.05); }
+  if (sh === 2) { B(.07, .09, .75, dk, 0, 0, -.15); B(.035, .035, .45, md, 0, .01, -.7); B(.06, .06, .3, md, 0, .09, -.1); B(.075, .075, .04, ac, 0, .09, -.26); B(.06, .14, .07, dk, 0, -.1, .05); B(.07, .1, .25, md, 0, -.02, .3); }
+  if (sh === 3) { B(.1, .1, .6, md, 0, 0, -.15); B(.06, .06, .5, dk, 0, -.03, -.35); B(.09, .07, .2, or, 0, -.08, -.35); B(.07, .14, .08, dk, 0, -.1, .05); B(.08, .1, .22, md, 0, -.02, .25); }
+  if (sh === 4) { B(.06, .09, .26, lt, 0, 0, -.08); B(.055, .16, .07, dk, 0, -.1, .02); B(.02, .03, .06, ac, 0, .06, -.16); }
+  if (sh === 5) { B(.11, .13, .65, dk, 0, 0, -.12); B(.06, .06, .35, md, 0, .01, -.6); B(.12, .14, .16, or, 0, -.12, -.1); B(.06, .14, .07, dk, 0, -.1, .1); B(.08, .1, .22, md, 0, -.02, .3); B(.04, .03, .3, ac, 0, .08, -.1); }
   const fl = new THREE.Group(), fm = new THREE.MeshBasicMaterial({color: '#FFB347', transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false});
   fl.add(new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), fm)); for (let a = 0; a < 4; a++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .22), fm); s.rotation.set(rnd(-.6, .6), rnd(-.6, .6), 0); s.position.z = -.08; fl.add(s); }
-  fl.position.set(0, .01, i === 2 ? -.95 : i === 4 ? -.25 : i === 1 ? -.45 : -.7); fl.visible = false; g.add(fl);
+  fl.position.set(0, .01, sh === 2 ? -.95 : i === 12 ? -.42 : i === 10 ? -.34 : sh === 4 ? -.25 : sh === 1 ? -.45 : -.7); fl.visible = false; g.add(fl);
   g.userData.flash = fl; g.userData.muz = fl.position.clone(); g.visible = false; g.scale.setScalar(.72); gunScene.add(g); return g;
 }
 const GUNS = WEP.map((_, i) => buildGun(i));
@@ -803,7 +837,7 @@ function curSpread(P) {
 function othersList() { return S.snap.ps.filter(p => p.id !== S.myId).map(p => { const r = rend.get(p.id) || p; return {id: p.id, t: p.t, alive: !!p.al, x: r.x, y: r.y, z: r.z}; }); }
 function localStep(dt) {
   const snap = S.snap, P = myP(); if (!P) return;
-  if (P.tp !== me.tp) { me.tp = P.tp; Object.assign(me, {x: P.x, y: P.y, z: P.z, yaw: P.yw, pitch: 0, rec: 0, vx: 0, vy: 0, vz: 0, rl: 0, spray: 0, dashT: 0}); me.ammo = WEP.map(w => w.mag); if (snap.m === 'spk' || snap.ph === 'pre') me.cd = [0, 0]; }
+  if (P.tp !== me.tp) { if (S.snap.m !== 'train') me.w = P.ld >= 0 ? P.ld : (P.se ?? PISTOL); me.tp = P.tp; Object.assign(me, {x: P.x, y: P.y, z: P.z, yaw: P.yw, pitch: 0, rec: 0, vx: 0, vy: 0, vz: 0, rl: 0, spray: 0, dashT: 0}); me.ammo = WEP.map(w => w.mag); if (snap.m === 'spk' || snap.ph === 'pre') me.cd = [0, 0]; }
   me.alive = !!P.al;
   const W = WEP[me.w], fovNow = 75 + (W.fov - 75) * me.adsK, sensK = fovNow / 75;
   me.yaw -= mdx * .0022 * S.sens * sensK; me.pitch = clamp(me.pitch - mdy * .0022 * S.sens * sensK, -1.5, 1.5); mdx = mdy = 0;
@@ -821,7 +855,25 @@ function localStep(dt) {
   if (me.y < -5) me.y = 5;
   if (me.dashT > 0 && me.alive) for (let i = 0; i < 3; i++) PA.add(me.x + rnd(-.3, .3), me.y + rnd(.2, 1.6), me.z + rnd(-.3, .3), 0, 0, 0, .3, .3, 0, C(ELS[P.el].c), 0, 0, .7);
   me.bob += Math.hypot(me.vx, me.vz) * dt * (me.ground ? 1.6 : 0);
-  for (let i = 0; i < 6; i++) if (keys.has('Digit' + (i + 1)) && me.w !== i) { me.w = i; me.rl = 0; me.drawT = .35; keys.delete('Digit' + (i + 1)); }
+  const picking = pickOpen(snap, P);
+  const prim = P.ld, sec = P.se ?? PISTOL, DK = i => i === 9 ? 'Digit0' : 'Digit' + (i + 1);
+  if (P.ld !== me.lastLd) { if (P.ld >= 0) { me.ammo[P.ld] = WEP[P.ld].mag; if (snap.ph === 'pre') { me.w = P.ld; me.drawT = .35; } } me.lastLd = P.ld; }
+  if (P.se !== me.lastSe) { if (P.se != null) { me.ammo[P.se] = WEP[P.se].mag; if (snap.ph === 'pre' && P.ld < 0) me.w = P.se; } me.lastSe = P.se; }
+  if (snap.m === 'spk' && me.lastCr != null && P.cr > me.lastCr) banner('+' + (P.cr - me.lastCr) + ' 크레딧'); me.lastCr = P.cr;
+  if (snap.m === 'train') { for (let i = 0; i < 10; i++) if (keys.has(DK(i)) && me.w !== i) { me.w = i; me.rl = 0; me.drawT = .35; keys.delete(DK(i)); } }
+  else if (shopOpen(snap, P)) { for (let i = 0; i < 10; i++) if (keys.has(DK(i))) { keys.delete(DK(i)); send({t: 'buy', i}); sfx('tick'); } }
+  else if (picking) {
+    for (let i = 0; i < 5; i++) if (keys.has('Digit' + (i + 1))) { keys.delete('Digit' + (i + 1)); chooseLoad(PRIM[i], null); }
+    for (let i = 0; i < 5; i++) if (keys.has(DK(i + 5))) { keys.delete(DK(i + 5)); chooseLoad(null, null, SECS[i]); }
+    if (keys.has('ArrowLeft')) { keys.delete('ArrowLeft'); chooseLoad(null, (pickSel(P).el + ELS.length - 1) % ELS.length); }
+    if (keys.has('ArrowRight')) { keys.delete('ArrowRight'); chooseLoad(null, (pickSel(P).el + 1) % ELS.length); }
+  } else {
+    if (me.w !== prim && me.w !== sec) { me.w = prim >= 0 ? prim : sec; me.rl = 0; me.drawT = .35; }
+    if (keys.has('Digit1') && prim >= 0 && me.w !== prim) { me.w = prim; me.rl = 0; me.drawT = .35; }
+    if (keys.has('Digit2') && me.w !== sec) { me.w = sec; me.rl = 0; me.drawT = .3; }
+    keys.delete('Digit1'); keys.delete('Digit2');
+  }
+  if (snap.ph === 'pre' && snap.m !== 'train' && me.w !== prim && me.w !== sec) me.w = prim >= 0 ? prim : sec;
   if (mouseR && canAct) me.adsK = Math.min(1, me.adsK + dt * 8); else me.adsK = Math.max(0, me.adsK - dt * 8);
   me.fireT -= dt;
   if (me.rl > 0) { me.rl -= dt; if (me.rl <= 0) me.ammo[me.w] = WEP[me.w].mag; }
@@ -874,11 +926,51 @@ function hostHandle(id, m) {
   if (m.t === 'pref') { const l = S.lobby.find(p => p.id === id); if (l && !S.inMatch) { if (m.el != null) l.el = clamp(m.el | 0, 0, ELS.length - 1); if (m.swap) { const nt = 1 - l.team; if (S.lobby.filter(p => p.team === nt).length < 5) l.team = nt; } broadcastLobby(); } return; }
   const sim = S.sim; if (!sim) return;
   const p = sim.players.find(q => q.id === id); if (!p) return;
-  if (m.t === 'st') { if (p.alive && Math.hypot(m.x - p.x, m.z - p.z) < 8) { p.x = +m.x; p.y = +m.y; p.z = +m.z; } p.yaw = +m.yw; p.pitch = +m.pt; p.w = clamp(m.w | 0, 0, 5); p.act = m.act ? 1 : 0; }
+  if (m.t === 'st') { if (p.alive && Math.hypot(m.x - p.x, m.z - p.z) < 8) { p.x = +m.x; p.y = +m.y; p.z = +m.z; } p.yaw = +m.yw; p.pitch = +m.pt; const w = m.w | 0; p.w = sim.mode === 'train' ? clamp(w, 0, 5) : (w === p.load || w === p.sec ? w : (p.load >= 0 ? p.load : p.sec)); p.act = m.act ? 1 : 0; }
+  else if (m.t === 'buy') { if (sim.mode === 'spk' && sim.phase === 'pre' && p.alive) buy(sim, p, m.i | 0); }
+  else if (m.t === 'load') {
+    if (sim.mode === 'spk') return;
+    const w = PRIM.includes(m.w | 0) ? m.w | 0 : p.load, el = clamp(m.el | 0, 0, ELS.length - 1), sc = SECS.includes(m.s | 0) ? m.s | 0 : p.sec;
+    if (sim.phase === 'pre' && p.alive) { p.load = w; p.w = w; p.sec = sc; if (el !== p.el) { p.el = el; p.ult = 0; } p.next = null; }
+    else if (!p.alive) p.next = {w, el, s: sc};
+  }
   else if (m.t === 'fire') { if (!p.alive || sim.phase !== 'live') return; p.fl = .06; emit(sim, {k: 'fire', id, w: clamp(m.w | 0, 0, 5), o: m.o, e: m.e, h: m.h | 0}); }
   else if (m.t === 'hit') { if (sim.phase === 'live') applyHit(sim, id, m.v, +m.d || 0, !!m.h); }
   else if (m.t === 'ab') ability(sim, id, m.k | 0, +m.x, +m.y, +m.z, +m.yw, +m.pt);
 }
+
+// ================= 장비 선택 (부활 대기) =================
+let pickLocal = null;
+function pickOpen(snap, P) { if (!snap || !P || snap.m === 'train' || snap.m === 'spk') return false; if (snap.ph === 'pre') return true; return snap.ph === 'live' && !P.al && snap.m !== 'spk'; }
+function pickSel(P) { if (pickLocal && pickLocal.tp === P.tp && pickLocal.al === P.al) return pickLocal; return {w: P.nx >= 0 ? P.nx : P.ld, el: P.ne >= 0 ? P.ne : P.el, s: P.ns >= 0 ? P.ns : P.se, tp: P.tp, al: P.al}; }
+function chooseLoad(w, el, sc) { const P = myP(); if (!P) return; const cur = pickSel(P); pickLocal = {w: w ?? cur.w, el: el ?? cur.el, s: sc ?? cur.s, tp: P.tp, al: P.al}; send({t: 'load', w: pickLocal.w, el: pickLocal.el, s: pickLocal.s}); if (S.snap.ph === 'pre') { me.w = pickLocal.w; me.ammo = WEP.map(x => x.mag); } sfx('tick', .8); }
+function renderPick(snap, P) {
+  const box = $('#pick'), open = pickOpen(snap, P); box.style.display = open ? 'block' : 'none'; if (!open) { hud.cache.pick = ''; return; }
+  const sel = pickSel(P), wait = snap.ph === 'pre' ? Math.ceil(snap.pt) : Math.ceil(P.rT);
+  const head = snap.ph === 'pre' ? `장비 선택 · 시작까지 ${wait}초` : `장비 선택 · 부활까지 ${wait}초`;
+  const key = head + sel.w + ':' + sel.el + ':' + sel.s + ':' + P.el;
+  if (hud.cache.pick === key) return; hud.cache.pick = key;
+  const bar = v => `<span class="bar"><i style="width:${v * 20}%"></i></span>`;
+  box.innerHTML = `<div class="ph">${head}</div><div class="pw">${PRIM.map((i, n) => { const [role, st] = WINFO[i]; return `<button type="button" class="wc${sel.w === i ? ' on' : ''}" data-w="${i}"><kbd>${n + 1}</kbd><b>${esc(WEP[i].n)}</b><small>${role}</small><div class="st"><span>피해</span>${bar(st[0])}<span>연사</span>${bar(st[1])}<span>사거리</span>${bar(st[2])}<span>기동</span>${bar(st[3])}</div></button>`; }).join('')}</div>
+  <div class="pe"><span>보조무기</span>${SECS.map((i, n) => `<button type="button" class="sc${sel.s === i ? ' on' : ''}" data-s="${i}"><kbd>${(n + 6) % 10}</kbd> ${esc(WEP[i].n)}<small>${WINFO[i][0]}</small></button>`).join('')}</div>
+  <div class="pe"><span>요원 ${sel.el !== P.el ? '<em>(바꾸면 궁극기 초기화)</em>' : ''}</span>${ELS.map((e, i) => `<button type="button" class="ri sm${sel.el === i ? ' on' : ''}" data-el="${i}" style="--c:${e.c}"><big>${e.g}</big><small>${e.n}</small></button>`).join('')}</div>
+  <div class="pf">숫자키 1~5 주무기 · 6~0 보조무기 · ← → 요원 · Esc 누르면 마우스로 선택 · 부활하면 이 장비로 고정돼요</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('#pick button'); if (!b) return; if (b.dataset.w) chooseLoad(+b.dataset.w, null); if (b.dataset.el) chooseLoad(null, +b.dataset.el); if (b.dataset.s) chooseLoad(null, null, +b.dataset.s); });
+
+// ================= 상점 (공수 모드) =================
+function shopOpen(snap, P) { return snap && P && snap.m === 'spk' && snap.ph === 'pre' && !!P.al; }
+function renderShop(snap, P) {
+  const box = $('#shop'), open = shopOpen(snap, P); box.style.display = open ? 'block' : 'none'; if (!open) { hud.cache.shop = ''; return; }
+  const key = Math.ceil(snap.pt) + ':' + P.cr + ':' + P.ld + ':' + P.se + ':' + P.ar; if (hud.cache.shop === key) return; hud.cache.shop = key;
+  const bar = v => `<span class="bar"><i style="width:${v * 20}%"></i></span>`;
+  box.innerHTML = `<div class="ph">구매 · ${Math.ceil(snap.pt)}초 <span class="cr">¤ ${P.cr}</span></div><div class="pw sh">${SHOP.map((it, i) => {
+    const owned = it.armor ? P.ar >= it.armor : it.sec ? P.se === it.w : P.ld === it.w, poor = P.cr < it.c;
+    const name = it.armor ? it.n : WEP[it.w].n, info = it.armor ? null : WINFO[it.w];
+    return `<button type="button" class="wc${owned ? ' on' : ''}${poor && !owned ? ' poor' : ''}" data-i="${i}">${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}<b>${esc(name)}</b><small>${owned ? '보유 중' : '¤ ' + it.c} · ${it.armor ? esc(it.d) : esc(info[0])}</small>${info ? `<div class="st"><span>피해</span>${bar(info[1][0])}<span>연사</span>${bar(info[1][1])}</div>` : ''}</button>`; }).join('')}</div>
+  <div class="pf">살아남으면 장비가 다음 라운드로 넘어가요 · 숫자키 또는 Esc 누르고 클릭 · 승리 +3000 / 패배 +1900~2900 / 킬 +200 / 설치 +300</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('#shop button'); if (b) { send({t: 'buy', i: +b.dataset.i}); sfx('tick'); } });
 
 // ================= RENDER =================
 function syncWorld(dt) {
@@ -957,7 +1049,7 @@ function render(dt) {
   g.rotation.set(me.kick * .08 + rlK * .6, 0, 0);
   arm.visible = g.visible; arm.material.color.set(ELS[P.el].c); arm.position.set(g.position.x + .03, g.position.y - .12, g.position.z + .3);
   renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(gunScene, gunCam);
-  stepDN(dt); markers(snap, P);
+  stepDN(dt); markers(snap, P); renderPick(snap, P); renderShop(snap, P);
   $('#scope').style.display = scoped ? 'block' : 'none';
   const gap = 4 + curSpread(P) * 500, c = hud.cross, showC = !(W.scope && me.adsK > .5);
   [[-gap - 8, -1, 8, 2], [gap, -1, 8, 2], [-1, -gap - 8, 2, 8], [-1, gap, 2, 8]].forEach(([x, y, w, h], i) => { c[i].style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;display:${showC ? 'block' : 'none'}`; });
@@ -969,20 +1061,20 @@ function render(dt) {
   setH('#an', me.rl > 0 ? '장전 중' : P.e[4] > 0 ? '∞' : `${me.ammo[me.w]} <small>/ ${W.mag}</small>`);
   const el = ELS[P.el];
   setT('#wn', W.n);
-  setH('#slots', WEP.map((w, i) => `<span class="${i === me.w ? 'on' : ''}">${i + 1}</span>`).join('') + ` &nbsp;` + [['E', el.s[0][0], me.cd[0]], ['Q', el.s[1][0], me.cd[1]], ['X', el.u[0], P.u >= 100 ? 0 : -P.u]].map(([k, n, cd]) =>
+  setH('#slots', (snap.m === 'train' ? WEP.map((w, i) => `<span class="${i === me.w ? 'on' : ''}">${i + 1}</span>`) : [[1, P.ld], [2, P.se]].filter(([k, i]) => i >= 0).map(([k, i]) => `<span class="${i === me.w ? 'on' : ''}">${k} ${esc(WEP[i].n.split(' ')[0])}</span>`)).join('') + ` &nbsp;` + [['E', el.s[0][0], me.cd[0]], ['Q', el.s[1][0], me.cd[1]], ['X', el.u[0], P.u >= 100 ? 0 : -P.u]].map(([k, n, cd]) =>
     `<span class="${cd === 0 ? 'on' : ''}" style="${cd === 0 ? 'border-color:' + el.c : ''}">${k} ${esc(n)} ${cd > 0 ? Math.ceil(cd) + 's' : cd < 0 ? -cd + '%' : ''}</span>`).join(''));
   const o = snap.o, mode = snap.m;
-  let top = '', lead = '';
+  let top = '', lead = '', lead0 = '';
   if (mode === 'dm') { const tp = snap.ps.slice().sort((a, b) => b.k - a.k)[0]; top = fmt(snap.tl); lead = `1위 ${esc(tp.n)} ${tp.k} · 나 ${P.k} / 25킬`; }
   if (mode === 'ctl') { top = fmt(snap.tl); lead = `<span style="color:${TEAMS[0].c}">A ${Math.floor(o.pct[0])}%</span> · ${o.cont ? '<span style="color:#FF9A42">경합 중</span>' : o.own >= 0 ? `<span style="color:${TEAMS[o.own].c}">${TEAMS[o.own].n} 점령</span>` : '중립'}${o.cap[0] + o.cap[1] > 0 ? ` (${Math.floor(Math.max(...o.cap) * 100)}%)` : ''} · <span style="color:${TEAMS[1].c}">B ${Math.floor(o.pct[1])}%</span>`; }
   if (mode === 'hyb') { top = fmt(snap.tl); lead = `${P.t === 0 ? '공격' : '수비'} · ` + (o.stage === 0 ? `거점 ${Math.floor(o.cap)}%` : `화물 ${Math.floor(o.prog / o.len * 100)}%`) + (o.cont ? ' · <span style="color:#FF9A42">경합</span>' : ''); }
-  if (mode === 'spk') { top = o.planted ? `<span style="color:#FF4D6A">스파이크 ${Math.ceil(o.st)}</span>` : fmt(snap.tl); lead = `<span style="color:${TEAMS[0].c}">A ${snap.sc[0]}</span> : <span style="color:${TEAMS[1].c}">${snap.sc[1]} B</span> · ${P.t === 0 ? '공격' : '수비'}`; }
+  if (mode === 'spk') { lead0 = ` · <span style="color:#FFD16A">¤ ${P.cr}</span>`; top = o.planted ? `<span style="color:#FF4D6A">스파이크 ${Math.ceil(o.st)}</span>` : fmt(snap.tl); lead = `<span style="color:${TEAMS[0].c}">A ${snap.sc[0]}</span> : <span style="color:${TEAMS[1].c}">${snap.sc[1]} B</span> · ${P.t === 0 ? '공격' : '수비'}`; }
   if (mode === 'train') { const now = performance.now(); me.dlog = me.dlog.filter(d => now - d[0] < 3000); top = '훈련장'; lead = `최근 3초 피해량 ${Math.round(me.dlog.reduce((s, d) => s + d[1], 0))} · M 나가기`; }
-  setH('#time', top); setH('#lead', lead);
+  setH('#time', top); setH('#lead', lead + lead0);
   let big = '', small = '';
-  if (snap.ph === 'pre' && mode !== 'train') { big = mode === 'spk' ? `라운드 ${snap.sc[0] + snap.sc[1] + 1}` : MODES[mode].n; small = `${Math.ceil(snap.pt)}초 후 시작 · ${el.n}(${el.el}) — E ${el.s[0][0]} · Q ${el.s[1][0]} · X ${el.u[0]}`; }
+  if (snap.ph === 'pre' && mode !== 'train' && mode !== 'spk') { big = mode === 'spk' ? `라운드 ${snap.sc[0] + snap.sc[1] + 1}` : MODES[mode].n; small = `${Math.ceil(snap.pt)}초 후 시작 · ${el.n}(${el.el}) — E ${el.s[0][0]} · Q ${el.s[1][0]} · X ${el.u[0]}`; }
   else if (snap.ph === 'end' || snap.ph === 'over') { big = snap.msg; small = snap.ph === 'over' ? '곧 대기실로 돌아갑니다' : ''; }
-  else if (!P.al) { const k = snap.kf.slice().reverse().find(f => f.v === P.n); big = '처치당함'; small = (k && k.by ? k.by + '에게 · ' : '') + (mode === 'spk' ? '다음 라운드까지 대기' : Math.ceil(P.rT) + '초 후 부활'); }
+  else if (!P.al) { const k = snap.kf.slice().reverse().find(f => f.v === P.n); big = mode === 'spk' ? '처치당함' : ''; small = (k && k.by ? k.by + '에게 · ' : '') + (mode === 'spk' ? '다음 라운드까지 대기' : Math.ceil(P.rT) + '초 후 부활'); }
   else if (mode === 'spk') {
     if (o.carrier === S.myId) small = '스파이크 소지 중 — 사이트(주황 원) 안에서 G를 길게 눌러 설치';
     if (o.plant > 0 && o.carrier === S.myId) small = `설치 중 ${Math.floor(o.plant / 3.5 * 100)}%`;
@@ -990,6 +1082,7 @@ function render(dt) {
     if (!o.planted && !o.carrier && P.t === 0) small = '바닥에 떨어진 스파이크를 주우세요';
   }
   else if (mode === 'hyb' && o.stage === 0) small = P.t === 0 ? '거점(흰 원)을 점령하세요' : '거점을 지키세요';
+  if (pickOpen(snap, P) || shopOpen(snap, P)) { big = ''; small = ''; }
   setH('#big', esc(big)); setT('#small', small);
   bannerT -= dt; if (bannerT <= 0) setT('#streak', '');
   setH('#kf', snap.kf.filter(k => snap.tm - k.t < 6).slice(-5).map(k => `<div><span style="color:${k.bc}">${esc(k.by)}</span> ${k.head ? '◆' : '›'} <span style="color:${k.vc}">${esc(k.v)}</span></div>`).join(''));
@@ -1048,7 +1141,7 @@ canvas.addEventListener('mousedown', e => { ac(); if (!S.inMatch) return; if (do
 addEventListener('mouseup', e => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
 addEventListener('contextmenu', e => { if (S.inMatch) e.preventDefault(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });
-addEventListener('wheel', e => { if (!S.inMatch || document.pointerLockElement !== canvas) return; me.w = (me.w + (e.deltaY > 0 ? 1 : 5)) % 6; me.rl = 0; me.drawT = .35; });
+addEventListener('wheel', e => { if (!S.inMatch || document.pointerLockElement !== canvas) return; const P = myP(); if (!P) return; me.w = S.snap.m === 'train' ? (me.w + (e.deltaY > 0 ? 1 : WEP.length - 1)) % WEP.length : (me.w === P.se && P.ld >= 0 ? P.ld : P.se); me.rl = 0; me.drawT = .35; });
 
 // ================= MENU / LOBBY UI =================
 function show(id) { S.view = id; $('#menu').classList.toggle('on', id === 'menu'); $('#lobby').classList.toggle('on', id === 'lobby'); $('#hud').classList.toggle('on', id === 'game'); if (id !== 'game') { $('#dmg').innerHTML = ''; DN.length = 0; $('#marks').innerHTML = ''; } }
