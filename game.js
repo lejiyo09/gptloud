@@ -219,45 +219,63 @@ function applyHit(sim, byId, vId, dmg, head) {
   damage(sim, v, clamp(dmg, 0, 230), byId, 'gun', head);
 }
 function impulse(sim, q, vx, vy, vz) { if (q.bot) { q.vx += vx; q.vy += vy; q.vz += vz; q.ground = false; q.dashT = .25; } else emit(sim, {k: 'imp', id: q.id, vx: r1(vx), vy: r1(vy), vz: r1(vz)}); }
+// 스킬 목표 지점 (호스트 판정과 클라이언트 미리보기가 똑같이 쓰도록 공용)
+const TARGETED = {fire: [1, 3], water: [1, 3], grass: [1], volt: [2], steel: [1], wind: [2, 3]};
+function abTarget(kk, k, o, yw, pt, py) {
+  const d = dirFrom(yw, pt), hl = Math.hypot(d.x, d.z) || 1, hx = d.x / hl, hz = d.z / hl;
+  const aim = range => { const t = Math.max(.5, mapRay(o.x, o.y, o.z, d.x, d.y, d.z, range) - .5); return {x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t}; };
+  const ground = q => ({x: q.x, y: groundAt(q.x, q.z, (q.y ?? py) + .6, .05), z: q.z});
+  if (kk === 'fire' && k === 1) { const t = Math.max(.6, Math.min(4, mapRay(o.x, py + .5, o.z, hx, 0, hz, 4) - .3)), c = ground({x: o.x + hx * t, y: py, z: o.z + hz * t}); return {ty: 'fw', x: c.x - hz * 4, z: c.z + hx * 4, x2: c.x + hz * 4, z2: c.z - hx * 4, y: c.y}; }
+  if (kk === 'fire' && k === 3) { const c = ground(aim(35)); return {ty: 'bl', x: c.x, y: c.y, z: c.z, r: 4.5}; }
+  if (kk === 'water' && k === 1) { const c = aim(30); return {ty: 'sm', x: c.x, y: c.y, z: c.z, r: 3}; }
+  if (kk === 'water' && k === 3) return {ty: 'wv', x: o.x, y: py, z: o.z, dx: hx, dz: hz, len: 24};
+  if (kk === 'grass' && k === 1) { const c = ground({x: o.x + hx * 1.5, y: py, z: o.z + hz * 1.5}); return {ty: 'tr', x: c.x, y: c.y, z: c.z, r: .9}; }
+  if (kk === 'volt' && k === 2) { let x = o.x + d.x, y = o.y + d.y, z = o.z + d.z, vx = d.x * 26, vy = d.y * 26 + 2, vz = d.z * 26; const pts = []; for (let t = 0; t < 1.3; t += .03) { vy -= 8 * .03; x += vx * .03; y += vy * .03; z += vz * .03; pts.push({x, y, z}); if (solidAt(x, y, z) || y < 0) break; } return {ty: 'bo', x, y, z, r: 3.8, pts, v: [d.x * 26, d.y * 26 + 2, d.z * 26], o: {x: o.x + d.x, y: o.y + d.y, z: o.z + d.z}}; }
+  if (kk === 'steel' && k === 1) { const t = Math.max(.8, Math.min(3, mapRay(o.x, py + .5, o.z, hx, 0, hz, 3) - .4)), c = {x: o.x + hx * t, z: o.z + hz * t}, along = Math.abs(hx) > Math.abs(hz); return {ty: 'wl', x: c.x, y: groundAt(c.x, c.z, py + .6, .05), z: c.z, w: along ? .5 : 4.2, d: along ? 4.2 : .5, h: 2.6}; }
+  if (kk === 'wind' && k === 2) return {ty: 'gu', x: o.x, y: py, z: o.z, yw, r: 9};
+  if (kk === 'wind' && k === 3) { const c = ground(aim(30)); return {ty: 'ty', x: c.x, y: c.y, z: c.z, r: 4.2}; }
+  if (kk === 'grass' && k === 3) return {ty: 'rp', x: o.x, y: py, z: o.z, r: 12};
+  if (kk === 'water' && k === 2) return {ty: 'hl', x: o.x, y: py, z: o.z, r: 8};
+  return null;
+}
+function note(sim, by, txt, v) { emit(sim, {k: 'note', by, t: txt, v: v || []}); }
 function ability(sim, id, k, ex, ey, ez, yw, pt) {
   const p = sim.players.find(q => q.id === id); if (!p || !p.alive || sim.phase !== 'live') return;
   if (k === 3) { if (p.ult < 100) return; p.ult = 0; }
   if (p.bot && k < 3) { if (p.cd[k - 1] > 0) return; p.cd[k - 1] = ELS[p.el].s[k - 1][2]; }
-  const d = dirFrom(yw, pt), o = {x: ex, y: ey, z: ez}, hl = Math.hypot(d.x, d.z) || 1, hx = d.x / hl, hz = d.z / hl;
-  const aim = range => { const t = Math.max(.5, mapRay(o.x, o.y, o.z, d.x, d.y, d.z, range) - .5); return {x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t}; };
-  const ground = q => ({x: q.x, y: groundAt(q.x, q.z, (q.y ?? p.y) + .6, .05), z: q.z});
+  const d = dirFrom(yw, pt), hl = Math.hypot(d.x, d.z) || 1, hx = d.x / hl, hz = d.z / hl, o = {x: ex, y: ey, z: ez};
   const foes = sim.players.filter(q => q.alive && isFoe(sim, p, q));
   const friends = sim.players.filter(q => q.alive && (q === p || sim.mode !== 'dm' && q.team === p.team));
   const ent = e => sim.ents.push(Object.assign({id: sim.eid++, team: p.team, by: p.id, born: sim.time}, e));
   const near = (q, c, r) => Math.hypot(q.x - c.x, q.z - c.z) < r && Math.abs(q.y - c.y) < 3;
-  const kk = ELS[p.el].k; let fx = {x: p.x, y: p.y, z: p.z};
+  const el = ELS[p.el], kk = el.k, T = abTarget(kk, k, o, yw, pt, p.y); let fx = T ? {x: T.x, y: T.y, z: T.z} : {x: p.x, y: p.y, z: p.z};
+  const sk = k === 3 ? el.u[0] : el.s[k - 1][0];
   if (kk === 'fire') {
-    if (k === 1) { const t = Math.min(4, mapRay(p.x, p.y + .5, p.z, hx, 0, hz, 4) - .3), c = ground({x: p.x + hx * t, y: p.y, z: p.z + hz * t}); ent({ty: 'fw', x: c.x - hz * 4, z: c.z + hx * 4, x2: c.x + hz * 4, z2: c.z - hx * 4, y: c.y, t: 6}); fx = c; }
+    if (k === 1) { ent({ty: 'fw', x: T.x, z: T.z, x2: T.x2, z2: T.z2, y: T.y, t: 6}); fx = {x: (T.x + T.x2) / 2, y: T.y, z: (T.z + T.z2) / 2}; }
     if (k === 2) { p.eff.burst = 3; p.eff.root = p.eff.slow = p.eff.stun = 0; }
-    if (k === 3) { const c = ground(aim(35)); ent({ty: 'bl', x: c.x, y: c.y, z: c.z, t: 1.1}); fx = c; }
+    if (k === 3) ent({ty: 'bl', x: T.x, y: T.y, z: T.z, t: 1.4});
   } else if (kk === 'water') {
-    if (k === 1) { const c = aim(30); ent({ty: 'sm', x: c.x, y: c.y, z: c.z, r: 3, t: 10}); fx = c; }
-    if (k === 2) for (const q of friends) if (near(q, p, 8)) { q.hp = Math.min(100, q.hp + 60); q.eff.slow = q.eff.stun = 0; }
+    if (k === 1) ent({ty: 'sm', x: T.x, y: T.y, z: T.z, r: 3, t: 10});
+    if (k === 2) { let n = 0; for (const q of friends) if (near(q, p, 8)) { q.hp = Math.min(100, q.hp + 60); q.eff.slow = q.eff.stun = 0; if (q !== p) n++; } if (n) note(sim, p.id, `아군 ${n}명 회복`); }
     if (k === 3) ent({ty: 'wv', x: p.x, y: p.y, z: p.z, dx: hx, dz: hz, t: 1.7, hit: []});
   } else if (kk === 'grass') {
-    if (k === 1) { const c = ground({x: p.x + hx * 1.5, y: p.y, z: p.z + hz * 1.5}); ent({ty: 'tr', x: c.x, y: c.y, z: c.z, t: 60, arm: 1}); fx = c; }
-    if (k === 2) for (const q of foes) if (Math.hypot(q.x - p.x, q.z - p.z) < 35) q.eff.reveal = 4;
-    if (k === 3) for (const q of foes) if (Math.hypot(q.x - p.x, q.z - p.z) < 12) { q.eff.root = 3; q.eff.reveal = 3; }
+    if (k === 1) ent({ty: 'tr', x: T.x, y: T.y, z: T.z, t: 60, arm: 1});
+    if (k === 2) { const v = foes.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 35); v.forEach(q => q.eff.reveal = 4); note(sim, p.id, v.length ? `적 ${v.length}명 탐지!` : '탐지된 적 없음', v.map(q => q.id)); }
+    if (k === 3) { const v = foes.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 12); v.forEach(q => { q.eff.root = 3; q.eff.reveal = 3; }); note(sim, p.id, v.length ? `적 ${v.length}명 속박!` : '범위 안에 적 없음', v.map(q => q.id)); }
   } else if (kk === 'volt') {
     if (k === 1 && p.bot) { p.vx = hx * 26; p.vz = hz * 26; p.dashT = .22; }
-    if (k === 2) ent({ty: 'bo', x: o.x + d.x, y: o.y + d.y, z: o.z + d.z, vx: d.x * 26, vy: d.y * 26 + 2, vz: d.z * 26, t: 1.3});
+    if (k === 2) ent({ty: 'bo', x: T.o.x, y: T.o.y, z: T.o.z, vx: T.v[0], vy: T.v[1], vz: T.v[2], t: 1.3});
     if (k === 3) p.eff.od = 8;
   } else if (kk === 'steel') {
-    if (k === 1) { const t = Math.min(3, mapRay(p.x, p.y + .5, p.z, hx, 0, hz, 3) - .4), c = {x: p.x + hx * t, z: p.z + hz * t}, along = Math.abs(hx) > Math.abs(hz);
-      const gy = groundAt(c.x, c.z, p.y + .6, .05); ent({ty: 'wl', x: c.x, y: gy, z: c.z, w: along ? .5 : 4.2, d: along ? 4.2 : .5, h: 2.6, t: 9}); fx = {x: c.x, y: gy, z: c.z}; }
+    if (k === 1) ent({ty: 'wl', x: T.x, y: T.y, z: T.z, w: T.w, d: T.d, h: T.h, t: 9});
     if (k === 2) p.armor = 50;
     if (k === 3) { p.eff.fort = 6; p.hp = Math.min(100, p.hp + 50); }
   } else if (kk === 'wind') {
     if (k === 1 && p.bot) { p.vy = 13; p.vx += hx * 4; p.vz += hz * 4; p.ground = false; p.dashT = .3; }
-    if (k === 2) for (const q of foes) { const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz); if (dist < 9 && Math.abs(angDiff(yw, yawTo(dx, dz))) < .8 && Math.abs(q.y - p.y) < 3) { impulse(sim, q, dx / dist * 15, 6, dz / dist * 15); damage(sim, q, 15, p.id, 'wind'); } }
-    if (k === 3) { const c = ground(aim(30)); ent({ty: 'ty', x: c.x, y: c.y, z: c.z, t: 5}); fx = c; }
+    if (k === 2) { const v = []; for (const q of foes) { const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz); if (dist < 9 && Math.abs(angDiff(yw, yawTo(dx, dz))) < .8 && Math.abs(q.y - p.y) < 3) { impulse(sim, q, dx / dist * 15, 6, dz / dist * 15); damage(sim, q, 15, p.id, 'wind'); v.push(q.id); } } if (v.length) note(sim, p.id, `적 ${v.length}명 날려버림!`, v); }
+    if (k === 3) ent({ty: 'ty', x: T.x, y: T.y, z: T.z, t: 5});
   }
-  emit(sim, {k: 'ab', id, el: p.el, ab: k, x: r1(fx.x), y: r1(fx.y), z: r1(fx.z), px: r1(p.x), py: r1(p.y), pz: r1(p.z), yw: r2(yw)});
+  emit(sim, {k: 'ab', id, el: p.el, ab: k, sk, x: r1(fx.x), y: r1(fx.y), z: r1(fx.z), px: r1(p.x), py: r1(p.y), pz: r1(p.z), yw: r2(yw), tm: p.team});
 }
 function canSee(sim, eye, q, ignoreSmoke) {
   const tx = q.x, ty = q.y + 1.2, tz = q.z, dx = tx - eye.x, dy = ty - eye.y, dz = tz - eye.z, dist = Math.hypot(dx, dy, dz);
@@ -286,13 +304,13 @@ function stepSim(sim, dt) {
     e.t -= dt;
     const foes = sim.players.filter(q => q.alive && entFoe(sim, e, q));
     if (e.ty === 'fw') for (const q of foes) { if (distSeg2(q.x, q.z, e.x, e.z, e.x2, e.z2) < .7 && Math.abs(q.y - e.y) < 2.2) damage(sim, q, 40 * dt, e.by, 'burn'); }
-    if (e.ty === 'tr') { e.arm -= dt; if (e.arm <= 0) for (const q of foes) if (Math.hypot(q.x - e.x, q.z - e.z) < .9 && Math.abs(q.y - e.y) < 1) { q.eff.root = 2.5; q.eff.reveal = 3; e.t = 0; emit(sim, {k: 'ab', id: e.by, el: 2, ab: 9, x: r1(e.x), y: r1(e.y), z: r1(e.z)}); break; } }
+    if (e.ty === 'tr') { e.arm -= dt; if (e.arm <= 0) for (const q of foes) if (Math.hypot(q.x - e.x, q.z - e.z) < .9 && Math.abs(q.y - e.y) < 1) { q.eff.root = 2.5; q.eff.reveal = 3; e.t = 0; emit(sim, {k: 'ab', id: e.by, el: 2, ab: 9, x: r1(e.x), y: r1(e.y), z: r1(e.z)}); note(sim, e.by, '덫 발동! 적 속박', [q.id]); break; } }
     if (e.ty === 'wv') { e.x += e.dx * 14 * dt; e.z += e.dz * 14 * dt; if (solidAt(e.x, e.y + 1, e.z)) e.t = 0; else e.y = groundAt(e.x, e.z, e.y + .6);
-      for (const q of foes) if (!e.hit.includes(q.id) && Math.hypot(q.x - e.x, q.z - e.z) < 2.1 && Math.abs(q.y - e.y) < 2) { e.hit.push(q.id); q.eff.slow = 2; damage(sim, q, 70, e.by, 'water'); } }
-    if (e.ty === 'bl' && e.t <= 0) { emit(sim, {k: 'boom', x: r1(e.x), y: r1(e.y), z: r1(e.z), c: '#FF663D', big: 1}); for (const q of foes) if (Math.hypot(q.x - e.x, q.z - e.z, (q.y - e.y) * .6) < 4.5) damage(sim, q, 140, e.by, 'fire'); }
+      for (const q of foes) if (!e.hit.includes(q.id) && Math.hypot(q.x - e.x, q.z - e.z) < 2.1 && Math.abs(q.y - e.y) < 2) { e.hit.push(q.id); q.eff.slow = 2; damage(sim, q, 70, e.by, 'water'); note(sim, e.by, '타이달 적중!', [q.id]); } }
+    if (e.ty === 'bl' && e.t <= 0) { emit(sim, {k: 'boom', x: r1(e.x), y: r1(e.y), z: r1(e.z), c: '#FF663D', big: 1}); { const v = foes.filter(q => Math.hypot(q.x - e.x, q.z - e.z, (q.y - e.y) * .6) < 4.5); v.forEach(q => damage(sim, q, 140, e.by, 'fire')); if (v.length) note(sim, e.by, `인페르노 ${v.length}명 적중!`, v.map(q => q.id)); } }
     if (e.ty === 'ty') for (const q of foes) if (Math.hypot(q.x - e.x, q.z - e.z) < 4.2 && Math.abs(q.y - e.y) < 4) { q.eff.slow = .3; damage(sim, q, 25 * dt, e.by, 'burn'); }
     if (e.ty === 'bo') { e.vy -= 8 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
-      if (solidAt(e.x, e.y, e.z) || e.y < 0 || e.t <= 0) { e.t = 0; emit(sim, {k: 'boom', x: r1(e.x), y: r1(e.y), z: r1(e.z), c: '#FFE14A', zap: 1}); for (const q of foes) if (Math.hypot(q.x - e.x, q.y + 1 - e.y, q.z - e.z) < 3.8) { q.eff.stun = 2.5; damage(sim, q, 10, e.by, 'volt'); } } }
+      if (solidAt(e.x, e.y, e.z) || e.y < 0 || e.t <= 0) { e.t = 0; emit(sim, {k: 'boom', x: r1(e.x), y: r1(e.y), z: r1(e.z), c: '#FFE14A', zap: 1}); { const v = foes.filter(q => Math.hypot(q.x - e.x, q.y + 1 - e.y, q.z - e.z) < 3.8); v.forEach(q => { q.eff.stun = 2.5; damage(sim, q, 10, e.by, 'volt'); }); note(sim, e.by, v.length ? `적 ${v.length}명 기절!` : '스턴 볼트 빗나감', v.map(q => q.id)); } } }
   }
   else for (const e of sim.ents) if (e.ty === 'sm' || e.ty === 'wl') e.t -= dt;
   sim.ents = sim.ents.filter(e => e.t > 0);
@@ -706,7 +724,7 @@ function stepDN(dt) { for (let i = DN.length - 1; i >= 0; i--) { const d = DN[i]
 // ================= LOCAL PLAYER =================
 const keys = new Set(); let mouseL = false, mouseR = false, mdx = 0, mdy = 0;
 const me = {x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, rec: 0, ground: true, dashT: 0, w: 0, ammo: WEP.map(w => w.mag), rl: 0, fireT: 0, drawT: 0, adsK: 0,
-  spray: 0, kick: 0, bob: 0, crouch: false, eyeH: 1.6, swX: 0, swY: 0, lookDX: 0, lookDY: 0, recY: 0, shotN: 0, lastShot: 0, hurtT: 0, hitT: 0, headT: 0, killT: 0, tp: -1, alive: true, sendT: 0, cd: [0, 0], shake: 0, dlog: []};
+  spray: 0, kick: 0, bob: 0, crouch: false, aimK: 0, aimCancel: false, prevKey: {}, castT: 0, castK: 0, eyeH: 1.6, swX: 0, swY: 0, lookDX: 0, lookDY: 0, recY: 0, shotN: 0, lastShot: 0, hurtT: 0, hitT: 0, headT: 0, killT: 0, tp: -1, alive: true, sendT: 0, cd: [0, 0], shake: 0, dlog: []};
 const rend = new Map();
 function myP() { return S.snap && S.snap.ps.find(p => p.id === S.myId); }
 const foeOf = (mode, a, b) => a.id !== b.id && (mode === 'dm' || a.t !== b.t);
@@ -723,7 +741,8 @@ function handleEvent(e) {
     const c = ELS[e.el]?.c || '#ffffff'; burst(PA, e.x, e.y + 1, e.z, 30, {sp: 5, r: .3, ry: .6, life: .7, s0: .35, s1: 0, c: [c, '#ffffff'], g: 4}); burst(PB, e.x, e.y + 1, e.z, 14, {sp: 4, life: 1, s0: .16, s1: .1, c: [c, '#2a3142'], g: 14});
   }
   else if (e.k === 'boom') { if (e.zap) { burst(PA, e.x, e.y, e.z, 40, {sp: 8, life: .4, s0: .3, s1: 0, c: ['#FFE14A', '#ffffff']}); for (let i = 0; i < 8; i++) { const a = rnd(0, 6.28); zap(e, {x: e.x + Math.cos(a) * 3.5, y: e.y + rnd(-1, 2), z: e.z + Math.sin(a) * 3.5}, '#FFE14A', 6, .25); } ringFX({x: e.x, y: e.y - .8, z: e.z}, '#FFE14A', .5, 3.8, .4); flash(e, '#FFE14A', 6, 12); sfx('zap', Math.max(.3, vol(e.x, e.z))); } else { boom(e, e.c, e.big); sfx('boom', Math.max(.25, vol(e.x, e.z))); } }
-  else if (e.k === 'ab') { abilityFX(e); sfx('ab', Math.max(.2, vol(e.x, e.z)) * .6); }
+  else if (e.k === 'ab') { abilityFX(e); sfx('ab', Math.max(.2, vol(e.x, e.z)) * .6); if (e.id === S.myId && e.sk) toast(e.sk + '!', ELS[e.el].c); else if (e.ab === 3 && e.sk && S.snap) { const P = myP(), foe = P && (S.snap.m === 'dm' || e.tm !== P.t); if (foe && Math.hypot(e.px - me.x, e.pz - me.z) < 40) toast(`적 궁극기: ${e.sk}`, '#ff3b5c'); } }
+  else if (e.k === 'note') { if (e.by === S.myId) toast(e.t, '#FFD16A'); else if (e.v && e.v.includes(S.myId)) { const by = S.snap && S.snap.ps.find(p => p.id === e.by); toast((by ? by.n + ' — ' : '') + e.t.replace('적 ', '').replace(/\d+명 /, ''), '#ff3b5c'); } }
   else if (e.k === 'cap') { sfx('cap'); banner(e.msg); }
   else if (e.k === 'round') sfx('round');
   else if (e.k === 'imp' && e.id === S.myId) { me.vx += e.vx; me.vy = Math.max(me.vy, e.vy); me.vz += e.vz; me.ground = false; me.dashT = .25; }
@@ -745,7 +764,7 @@ function localStep(dt) {
   me.yaw -= mdx * .0022 * S.sens * sensK; me.pitch = clamp(me.pitch - mdy * .0022 * S.sens * sensK, -1.5, 1.5); mdx = mdy = 0;
   const recT = performance.now() - me.lastShot > 160; if (recT) { me.rec = Math.max(0, me.rec - dt * Math.max(.06, me.rec * 6)); me.recY *= Math.max(0, 1 - dt * 6); } me.spray = Math.max(0, me.spray - dt * .2);
   me.cd[0] = Math.max(0, me.cd[0] - dt); me.cd[1] = Math.max(0, me.cd[1] - dt);
-  for (const k of ['hurtT', 'hitT', 'headT', 'drawT', 'killT']) me[k] = Math.max(0, me[k] - dt); me.kick = Math.max(0, me.kick - dt * 7); me.shake = Math.max(0, me.shake - dt * 1.5);
+  for (const k of ['hurtT', 'hitT', 'headT', 'drawT', 'killT', 'castT']) me[k] = Math.max(0, me[k] - dt); me.kick = Math.max(0, me.kick - dt * 7); me.shake = Math.max(0, me.shake - dt * 1.5);
   const canAct = me.alive && snap.ph === 'live', canMove = me.alive && snap.ph !== 'pre';
   let wx = 0, wz = 0;
   if (canMove) {
@@ -778,23 +797,31 @@ function localStep(dt) {
     keys.delete('Digit1'); keys.delete('Digit2');
   }
   if (snap.ph === 'pre' && snap.m !== 'train' && me.w !== prim && me.w !== sec) me.w = prim >= 0 ? prim : sec;
-  if (mouseR && canAct) me.adsK = Math.min(1, me.adsK + dt * 8); else me.adsK = Math.max(0, me.adsK - dt * 8);
+  if (mouseR && canAct && !me.aimK) me.adsK = Math.min(1, me.adsK + dt * 8); else me.adsK = Math.max(0, me.adsK - dt * 8);
   me.fireT -= dt;
   if (me.rl > 0) { me.rl -= dt; if (me.rl <= 0) me.ammo[me.w] = WEP[me.w].mag; }
   if (canAct) {
     if (keys.has('KeyR') && me.ammo[me.w] < W.mag && me.rl <= 0) { me.rl = W.rl; sfx('reload'); }
+    if (mouseL && me.aimK) { mouseL = false; }
     if (mouseL && me.fireT <= 0 && me.rl <= 0 && me.drawT <= 0) { if (me.ammo[me.w] <= 0 && P.e[4] <= 0) { me.rl = W.rl; sfx('reload'); } else { fire(P); if (!W.auto) mouseL = false; } }
     const el = ELS[P.el], cdMul = snap.m === 'train' ? .25 : 1;
-    for (const [code, k] of [['KeyE', 1], ['KeyQ', 2], ['KeyX', 3]]) if (keys.has(code)) {
-      keys.delete(code);
-      const ok = k < 3 ? me.cd[k - 1] <= 0 : P.u >= 100; if (!ok) continue;
+    const cast = k => {
+      const ok = k < 3 ? me.cd[k - 1] <= 0 : P.u >= 100; if (!ok) { sfx('tick', .4); toast(k < 3 ? `${el.s[k - 1][0]} 재사용 대기 중` : '궁극기 충전 중 ' + P.u + '%', '#9aa6bd'); return; }
       if (k < 3) me.cd[k - 1] = el.s[k - 1][2] * cdMul;
       const hy = me.yaw;
       if (el.k === 'volt' && k === 1) { me.vx = -Math.sin(hy) * 26; me.vz = -Math.cos(hy) * 26; me.dashT = .22; }
       if (el.k === 'wind' && k === 1) { me.vy = 13; me.vx += -Math.sin(hy) * 4; me.vz += -Math.cos(hy) * 4; me.ground = false; me.dashT = .3; }
       send({t: 'ab', k, x: r2(me.x), y: r2(me.y + me.eyeH), z: r2(me.z), yw: r2(me.yaw), pt: r2(me.pitch + me.rec)});
+      me.castT = .35; me.castK = k;
+    };
+    for (const [code, k] of [['KeyE', 1], ['KeyQ', 2], ['KeyX', 3]]) {
+      const held = keys.has(code), tgt = (TARGETED[el.k] || []).includes(k);
+      if (held && !me.prevKey[code]) { if (tgt) me.aimK = k; else cast(k); }
+      if (!held && me.prevKey[code] && me.aimK === k) { me.aimK = 0; if (!me.aimCancel) cast(k); me.aimCancel = false; }
+      me.prevKey[code] = held;
     }
-  }
+    if (me.aimK && mouseR) { me.aimK = 0; me.aimCancel = true; mouseR = false; toast('취소', '#9aa6bd'); }
+  } else { me.aimK = 0; }
   const act = keys.has('KeyG') ? 1 : 0;
   me.sendT -= dt;
   if (S.isHost) { const sp = S.sim && S.sim.players.find(p => p.id === S.myId); if (sp && sp.alive) Object.assign(sp, {x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, w: me.w, act, crouch: me.crouch}); }
@@ -877,6 +904,63 @@ function renderShop(snap, P) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('#shop button'); if (b) { send({t: 'buy', i: +b.dataset.i}); sfx('tick'); } });
 
+// ================= 스킬 미리보기 / 아이콘 / 알림 =================
+const PV = {g: null, kind: ''};
+function pvMat(c, op = .45) { return new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide}); }
+function updatePreview(P) {
+  const el = ELS[P.el], show = me.aimK && me.alive;
+  if (!show) { if (PV.g) PV.g.visible = false; return; }
+  const T = abTarget(el.k, me.aimK, {x: me.x, y: me.y + me.eyeH, z: me.z}, me.yaw, me.pitch + me.rec, me.y); if (!T) return;
+  const kind = T.ty + el.c;
+  if (PV.kind !== kind) {
+    if (PV.g) { scene.remove(PV.g); PV.g.traverse(o => o.geometry && o.geometry.dispose()); }
+    const g = new THREE.Group(), c = el.c;
+    const ring = (r, y = .06) => { const m = new THREE.Mesh(new THREE.RingGeometry(r - .12, r, 56), pvMat(c, .9)); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); const f = new THREE.Mesh(new THREE.CircleGeometry(r, 56), pvMat(c, .14)); f.rotation.x = -Math.PI / 2; f.position.y = y - .01; g.add(f); };
+    if (T.ty === 'fw') { const m = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, .3), pvMat(c, .14)); m.position.y = 1.3; g.add(m); const b = new THREE.Mesh(new THREE.BoxGeometry(8, .06, .6), pvMat(c, .85)); b.position.y = .04; g.add(b); }
+    else if (T.ty === 'sm') { g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(3, 1), new THREE.MeshBasicMaterial({color: c, wireframe: true, transparent: true, opacity: .6}))); g.add(new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), pvMat(c, .12))); }
+    else if (T.ty === 'wl') { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), pvMat('#7fc8ff', .35)); m.position.y = .5; g.add(m); g.userData.box = m; }
+    else if (T.ty === 'wv') { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 24), pvMat(c, .25)); m.rotation.x = -Math.PI / 2; m.position.set(0, .06, -12); g.add(m); for (const s of [-2.1, 2.1]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(.12, 24), pvMat(c, .9)); e.rotation.x = -Math.PI / 2; e.position.set(s, .07, -12); g.add(e); } }
+    else if (T.ty === 'gu') { const m = new THREE.Mesh(new THREE.CircleGeometry(9, 32, Math.PI / 2 - .8, 1.6), pvMat(c, .25)); m.rotation.x = -Math.PI / 2; m.position.y = .06; g.add(m); }
+    else if (T.ty === 'bo') { ring(3.8); const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({color: c, dashSize: .3, gapSize: .2})); g.userData.arc = l; scene.add(l); g.userData.arcLine = l; }
+    else { ring(T.r); if (T.ty === 'bl') { const b = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 20, 6), pvMat(c, .5)); b.position.y = 10; g.add(b); } }
+    scene.add(g); if (PV.g && PV.g.userData.arcLine) scene.remove(PV.g.userData.arcLine); PV.g = g; PV.kind = kind;
+  }
+  const g = PV.g; g.visible = true;
+  if (T.ty === 'fw') { g.position.set((T.x + T.x2) / 2, T.y, (T.z + T.z2) / 2); g.rotation.y = -Math.atan2(T.z2 - T.z, T.x2 - T.x); }
+  else if (T.ty === 'wl') { g.position.set(T.x, T.y, T.z); g.rotation.y = 0; g.userData.box.scale.set(T.w, T.h, T.d); g.userData.box.position.y = T.h / 2; }
+  else if (T.ty === 'wv' || T.ty === 'gu') { g.position.set(T.x, T.y, T.z); g.rotation.y = me.yaw; }
+  else if (T.ty === 'bo') { g.position.set(T.x, groundAt(T.x, T.z, T.y + .5), T.z); const l = g.userData.arcLine; l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints(T.pts.map(p => new THREE.Vector3(p.x, p.y, p.z))); l.computeLineDistances(); l.visible = true; }
+  else g.position.set(T.x, T.y, T.z);
+}
+const ICON = {
+  fire1: 'M3 21h18M6 21c0-5 3-6 2-10 3 2 3 5 3 5s1-4 4-7c0 4 3 6 3 12', fire2: 'M4 12h6l-2-5 10 6h-6l2 5z', fire3: 'M14 10a4 4 0 1 0 .01 0M4 4l7 7M8 3l5 5M3 8l5 5',
+  water1: 'M6 17a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4 4 0 0 1 2 9z', water2: 'M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11zM12 11v6M9 14h6', water3: 'M2 15c3-3 5-3 8 0s5 3 8 0 3-3 4-2M2 20c3-3 5-3 8 0s5 3 8 0',
+  grass1: 'M4 18h16M6 18l2-6 2 6 2-6 2 6 2-6 2 6', grass2: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 .01 0', grass3: 'M12 3v8M12 11c-3 2-6 2-8 6M12 11c3 2 6 2 8 6M12 11v10M8 21c1-3 2-5 4-6M16 21c-1-3-2-5-4-6',
+  volt1: 'M3 12h10M9 8l4 4-4 4M15 5l4 7-4 7', volt2: 'M13 2 5 14h6l-2 8 9-12h-6z', volt3: 'M7 4h10v17H7zM10 2h4M13 8l-3 5h4l-3 5',
+  steel1: 'M3 6h18v12H3zM3 12h18M9 6v6M15 12v6', steel2: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', steel3: 'M4 21V9l4-3v3l4-4 4 4V6l4 3v12zM10 21v-5h4v5',
+  wind1: 'M12 21V5M7 10l5-5 5 5M5 18c2-2 4-2 7 0s5 2 7 0', wind2: 'M3 8h12a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8', wind3: 'M4 5h16M6 9h12M8 13h8M10 17h4M11 21h2',
+};
+const icon = (el, k, c) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[el + k]}"/></svg>`;
+function renderAbilBar(P) {
+  const el = ELS[P.el], cdMul = S.snap.m === 'train' ? .25 : 1;
+  const items = [[1, 'E', el.s[0][0], me.cd[0] / (el.s[0][2] * cdMul)], [2, 'Q', el.s[1][0], me.cd[1] / (el.s[1][2] * cdMul)], [3, 'X', el.u[0], 1 - P.u / 100]];
+  const key = items.map(i => i[0] + ':' + Math.ceil(i[3] * 40)).join() + P.el + me.aimK;
+  if (hud.cache.abil === key) return; hud.cache.abil = key;
+  $('#abil').innerHTML = items.map(([k, kk, n, cd]) => { const ready = cd <= 0, c = ready ? el.c : '#6b7385';
+    return `<div class="at${ready ? ' rdy' : ''}${me.aimK === k ? ' aim' : ''}${k === 3 ? ' ult' : ''}" style="--c:${el.c};--p:${Math.max(0, cd) * 100}%"><div class="ai">${icon(el.k, k, c)}</div><b>${kk}</b><span>${esc(n)}</span>${k === 3 ? `<em>${ready ? 'READY' : P.u + '%'}</em>` : (!ready ? `<em>${Math.ceil(cd * el.s[k - 1][2] * cdMul)}</em>` : '')}</div>`; }).join('');
+}
+const ST = [[0, '속박', '#56C978'], [1, '둔화', '#39B9E8'], [3, '기절', '#FFE14A'], [6, '위치 노출', '#ff3b5c'], [2, '가속', '#FF663D'], [4, '오버드라이브', '#FFE14A'], [5, '철갑 요새', '#FFD16A']];
+function renderStatus(P) {
+  const list = ST.filter(([i]) => P.e[i] > 0).map(([i, n, c]) => `<span style="--c:${c}">${n} ${P.e[i].toFixed(1)}s</span>`);
+  if (P.ar > 0) list.push(`<span style="--c:#7fc8ff">보호막 ${P.ar}</span>`);
+  const danger = S.snap.en.find(e => (e.ty === 'bl' || e.ty === 'ty') && (S.snap.m === 'dm' ? e.by !== S.myId : e.tm !== P.t) && Math.hypot(e.x - me.x, e.z - me.z) < (e.ty === 'bl' ? 4.8 : 4.4));
+  if (danger) list.unshift(`<span class="dg">${danger.ty === 'bl' ? '인페르노 범위! 피하세요' : '태풍 범위! 빠져나가세요'}</span>`);
+  setH('#status', list.join(''));
+}
+const TOASTS = [];
+function toast(t, c = '#ffffff') { TOASTS.push({t, c, life: 2.2}); if (TOASTS.length > 4) TOASTS.shift(); hud.cache.toast = ''; }
+function renderToasts(dt) { for (const x of TOASTS) x.life -= dt; while (TOASTS.length && TOASTS[0].life <= 0) TOASTS.shift(); const key = TOASTS.map(x => x.t + (x.life > .4 ? 1 : 0)).join('|'); if (hud.cache.toast === key) return; hud.cache.toast = key; $('#toast').innerHTML = TOASTS.map(x => `<div style="color:${x.c};opacity:${x.life > .4 ? 1 : .3}">${esc(x.t)}</div>`).join(''); }
+
 // ================= RENDER =================
 function syncWorld(dt) {
   const snap = S.snap, P = myP(); if (!P) return;
@@ -898,7 +982,7 @@ function syncWorld(dt) {
   const ids = new Set();
   for (const e of snap.en) {
     ids.add(e.i); let m = REG.ent.get(e.i);
-    if (!m) { m = makeEnt(e); m.userData.born = t; REG.ent.set(e.i, m); scene.add(m); }
+    if (!m) { m = makeEnt(e); m.userData.born = t; const foe = mode === 'dm' ? e.by !== S.myId : e.tm !== P.t, rr = {sm: 3, ty: 4.2, bl: 4.5, tr: .9}[e.ty]; if (rr && e.ty !== 'bl') { const rg = new THREE.Mesh(new THREE.RingGeometry(rr - .1, rr, 40), new THREE.MeshBasicMaterial({color: foe ? '#ff3b5c' : '#55D9FF', transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false})); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, groundAt(e.x, e.z, e.y + .5) + .05, e.z); m.add(rg); } if (e.ty === 'fw') { const st = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(e.x2 - e.x, e.z2 - e.z), .02, 1.3), new THREE.MeshBasicMaterial({color: foe ? '#ff3b5c' : '#55D9FF', transparent: true, opacity: .4, depthWrite: false})); st.rotation.y = -Math.atan2(e.z2 - e.z, e.x2 - e.x); st.position.set((e.x + e.x2) / 2, e.y + .04, (e.z + e.z2) / 2); m.add(st); } REG.ent.set(e.i, m); scene.add(m); }
     const mine = mode === 'dm' ? e.by === S.myId : e.tm === P.t, age = t - m.userData.born;
     if (e.ty === 'wv' || e.ty === 'bo') m.position.set(e.x, e.y, e.z);
     if (e.ty === 'ty') m.rotation.y = t * 5;
@@ -959,6 +1043,7 @@ function render(dt) {
   g.rotation.set(me.kick * (pis ? .14 : .05) + rlK * .45 - me.drawT * .8, me.swX * 2, rlK * (pis ? .2 : .5) + me.swX * 1.5);
   if (ud.mag) { const mb = ud.magBase; let off = 0; if (me.rl > 0) off = rlT < .35 ? rlT / .35 * .3 : rlT < .75 ? .3 * (1 - (rlT - .35) / .4) : 0; ud.mag.position.set(mb.x, mb.y - off, mb.z + off * .2); ud.mag.visible = !(rlT > .3 && rlT < .45); }
   renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(gunScene, gunCam);
+  updatePreview(P); renderAbilBar(P); renderStatus(P); renderToasts(dt);
   stepDN(dt); markers(snap, P); renderPick(snap, P); renderShop(snap, P);
   $('#scope').style.display = scoped ? 'block' : 'none';
   const gap = 4 + curSpread(P) * 500, c = hud.cross, showC = !(W.scope && me.adsK > .5);
@@ -971,8 +1056,7 @@ function render(dt) {
   setH('#an', me.rl > 0 ? '장전 중' : P.e[4] > 0 ? '∞' : `${me.ammo[me.w]} <small>/ ${W.mag}</small>`);
   const el = ELS[P.el];
   setT('#wn', W.n);
-  setH('#slots', (snap.m === 'train' ? WEP.map((w, i) => `<span class="${i === me.w ? 'on' : ''}">${i + 1}</span>`) : [[1, P.ld], [2, P.se]].filter(([k, i]) => i >= 0).map(([k, i]) => `<span class="${i === me.w ? 'on' : ''}">${k} ${esc(WEP[i].n.split(' ')[0])}</span>`)).join('') + ` &nbsp;` + [['E', el.s[0][0], me.cd[0]], ['Q', el.s[1][0], me.cd[1]], ['X', el.u[0], P.u >= 100 ? 0 : -P.u]].map(([k, n, cd]) =>
-    `<span class="${cd === 0 ? 'on' : ''}" style="${cd === 0 ? 'border-color:' + el.c : ''}">${k} ${esc(n)} ${cd > 0 ? Math.ceil(cd) + 's' : cd < 0 ? -cd + '%' : ''}</span>`).join(''));
+  setH('#slots', (snap.m === 'train' ? WEP.map((w, i) => `<span class="${i === me.w ? 'on' : ''}">${i + 1}</span>`) : [[1, P.ld], [2, P.se]].filter(([k, i]) => i >= 0).map(([k, i]) => `<span class="${i === me.w ? 'on' : ''}">${k} ${esc(WEP[i].n.split(' ')[0])}</span>`)).join(''));
   const o = snap.o, mode = snap.m;
   let top = '', lead = '', lead0 = '';
   if (mode === 'dm') { const tp = snap.ps.slice().sort((a, b) => b.k - a.k)[0]; top = fmt(snap.tl); lead = `1위 ${esc(tp.n)} ${tp.k} · 나 ${P.k} / 25킬`; }
