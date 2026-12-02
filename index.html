@@ -156,6 +156,39 @@ kbd{color:var(--ink);font-family:inherit;background:#0b0d18;border:1px solid var
 #status .dg{border-color:#ff3b5c;color:#fff;background:rgba(255,40,70,.75);animation:pulse 0.6s infinite}
 #toast{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:17px;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none}
 #slots{max-width:46vw}
+/* 요원 초상화 · 총 카드 */
+.bio{margin:-4px 0 4px;color:#cfd6e4;font-size:15px}
+.ab .abi{position:relative;flex:none;width:48px;height:48px;border-radius:8px;background:#0b0d18;border:1px solid var(--el);display:grid;place-items:center}
+.ab .abi kbd{position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;font-size:11px;border-radius:4px;background:var(--el);color:#0b0d18;display:grid;place-items:center;border:0}
+.ab b small{color:var(--dim);font-weight:500}
+.po{position:relative;width:84px;height:104px;padding:0;border-radius:8px;border:2px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 45%,#0b0d18),#0b0d18);cursor:pointer;overflow:hidden}
+.po img{width:100%;height:100%;object-fit:cover;display:block}
+.po span{position:absolute;left:0;right:0;bottom:0;padding:2px 0;background:linear-gradient(0deg,rgba(0,0,0,.85),transparent);font-size:11px;font-weight:700;text-align:center}
+.po.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 50%,transparent)}
+.mode .md{margin-top:6px;color:#dfe6f2}
+#pick,#shop{padding:18px 20px}
+#pick .ph,#shop .ph{display:flex;align-items:baseline;gap:12px;margin-bottom:10px;font-size:15px;color:var(--dim);font-weight:700}
+#pick .ph big,#shop .ph big{font-size:34px;color:#fff;line-height:1}
+#shop .cr{margin-left:auto;font-size:24px;color:#FFD16A}
+.pg{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.pg h4,.sc5 h4{margin:0 0 6px;font-size:12px;letter-spacing:.08em;color:var(--dim)}
+.pg h4 em{color:var(--warn);font-style:normal;letter-spacing:0}
+.gg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.gc{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:linear-gradient(180deg,#171c2e,#10131f);border:2px solid #262c44;border-radius:8px;padding:6px 8px 8px;cursor:pointer;min-height:44px;width:100%}
+.gc:hover{border-color:#4a5274}
+.gc.on{border-color:var(--acc);background:linear-gradient(180deg,#14343a,#0f1d22)}
+.gc.poor{opacity:.38}
+.gc img{width:100%;height:54px;object-fit:contain;filter:drop-shadow(0 2px 3px #000a)}
+.gg.sm .gc img{height:38px}
+.gc b{font-size:13px}.gc small{font-size:11px;color:var(--dim)}
+.gc kbd{position:absolute;top:5px;left:5px;font-size:10px}
+.gc .pz{position:absolute;top:5px;right:7px;font-style:normal;font-weight:700;font-size:13px;color:#FFD16A}
+.gc.on .pz{color:var(--acc)}
+.gc .arm{height:54px;display:grid;place-items:center;font-size:30px;color:#7fc8ff;width:100%}
+.pr{display:flex;gap:6px;flex-wrap:wrap}.pr .po{width:64px;height:80px}
+.sc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.sc5>div{display:flex;flex-direction:column;gap:6px}
+.pc .gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1}
+@media(max-width:800px){.pg,.sc5{grid-template-columns:1fr 1fr}}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -207,6 +240,7 @@ kbd{color:var(--ink);font-family:inherit;background:#0b0d18;border:1px solid var
     <section class="tab" id="t-agent">
       <div class="elname" id="aEl"></div>
       <h1 id="aName"></h1>
+      <p id="aBio" class="bio"></p>
       <div class="abil" id="aAbil"></div>
       <h2>요원 선택</h2>
       <div class="roster" id="roster"></div>

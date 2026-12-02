@@ -157,11 +157,24 @@ export function gunThumb(i) {
   if (thumbC[i]) return thumbC[i];
   if (!thumbR) thumbR = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
   thumbR.setSize(220, 90); thumbR.setClearColor(0, 0);
-  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#445', 2)); const d = new THREE.DirectionalLight('#fff', 1.4); d.position.set(2, 3, 2); sc.add(d);
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8890a8', 3.6)); const d = new THREE.DirectionalLight('#fff', 2.6); d.position.set(2, 3, 4); sc.add(d); const r2 = new THREE.DirectionalLight('#7fe0ff', 2); r2.position.set(-3, 1, -2); sc.add(r2);
   const g = makeGun(i); sc.add(g); g.rotation.y = Math.PI / 2;
   const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-  const cam = new THREE.OrthographicCamera(-1, 1, .41, -.41, .1, 10), s = Math.max(sz.x, sz.y * 2.44) * .55;
+  const cam = new THREE.OrthographicCamera(-1, 1, .41, -.41, .1, 10), s = Math.max(sz.x, sz.y * 2.44) * .52;
   cam.left = -s; cam.right = s; cam.top = s * .41; cam.bottom = -s * .41; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + 3); cam.lookAt(c);
   thumbR.render(sc, cam);
   return thumbC[i] = thumbR.domElement.toDataURL();
+}
+// 요원 초상화 (선택 화면·대기실용)
+const portC = {};
+export function agentThumb(el, col) {
+  if (portC[el]) return portC[el];
+  if (!thumbR) thumbR = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+  thumbR.setSize(160, 200); thumbR.setClearColor(0, 0);
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#334', 1.6)); const d = new THREE.DirectionalLight('#fff', 1.8); d.position.set(1.5, 2, 3); sc.add(d); const rim = new THREE.DirectionalLight(col, 2.5); rim.position.set(-2, 1, -2); sc.add(rim);
+  const a = makeAgent(el, col, col); a.rotation.y = Math.PI + .35; sc.add(a); a.userData.spine.rotation.x = .05;
+  const g = makeGun(0); g.scale.setScalar(.95); a.userData.gunMount.add(g);
+  const cam = new THREE.PerspectiveCamera(30, 160 / 200, .1, 20); cam.position.set(.35, 1.55, -2.4); cam.lookAt(0, 1.35, 0);
+  thumbR.render(sc, cam);
+  return portC[el] = thumbR.domElement.toDataURL();
 }

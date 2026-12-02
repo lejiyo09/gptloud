@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {loadWorld, buildNav, setDyn, physStep, groundAt, solidAt, rayHit, mapRay, findPath, randomNode, nearestNode, markReachable, buildMeshes, makeTexture, canStand, R} from './js/world.js';
 import {MAPS, TRAIN_MAP} from './js/maps.js';
-import {makeAgent, animateAgent, makeGun, addArms, gunThumb} from './js/models.js';
+import {makeAgent, animateAgent, makeGun, addArms, gunThumb, agentThumb} from './js/models.js';
 const $ = s => document.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a;
@@ -40,6 +40,11 @@ const shopIdx = q => SHOP.findIndex(it => q.armor ? it.armor === q.armor : it.w 
 const PRIM = [0, 1, 2, 3, 5], PISTOL = 4;
 const WINFO = {10: ['근접 2발 산탄', [4, 1, 1, 5]], 11: ['연사 권총', [2, 4, 2, 5]], 12: ['정확한 헤드 권총', [3, 3, 3, 5]], 4: ['기본 권총', [2, 3, 2, 5]], 6: ['헤드 한 방 권총', [4, 2, 3, 4]], 7: ['정확한 반자동', [3, 3, 4, 3]], 8: ['헤드샷 특화 연사', [3, 5, 3, 3]], 9: ['저렴한 저격', [4, 1, 5, 3]], 0: ['만능형', [3, 4, 4, 3]], 1: ['근거리 연사 · 빠른 이동', [2, 5, 2, 5]], 2: ['한 방 · 정조준 필수', [5, 1, 5, 2]], 3: ['근접 폭딜', [5, 2, 1, 3]], 5: ['60발 탄창 · 느린 이동', [3, 4, 4, 1]]};
 const TEAMS = [{n:'A팀', c:'#55D9FF'}, {n:'B팀', c:'#FF65A8'}];
+const ROLE = {fire: ['결투가', '불길로 시야를 끊고 폭발로 자리를 정리하는 진입 요원'], water: ['지원가', '연막으로 길을 열고 팀을 치유하는 버팀목'], grass: ['척후대', '덫과 탐지로 적의 위치를 드러내는 정보 요원'],
+  volt: ['결투가', '번개 같은 돌진과 기절로 교전을 여는 기동 요원'], steel: ['수호자', '방벽과 장갑으로 자리를 지키는 방어 요원'], wind: ['척후대', '높은 도약과 돌풍으로 전장을 흔드는 기동 요원']};
+const wstat = i => { const w = WEP[i]; return `몸 ${w.dmg * w.pel} · 머리 ${Math.round(w.dmg * w.hm)} · ${Math.round(60 / w.rate)}RPM · ${w.mag}발`; };
+const thumb = i => { try { return gunThumb(i); } catch (e) { return ''; } };
+const portrait = i => { try { return agentThumb(ELS[i].k, ELS[i].c); } catch (e) { return ''; } };
 const MODES = {
   hyb: {n:'혼합', d:'공격팀이 거점을 점령하면 화물이 열려요. 끝까지 호위하면 공격 승리.', c:'#FFD16A'},
   spk: {n:'공수', d:'공격팀은 스파이크를 설치, 수비팀은 해체. 부활 없음, 5라운드 선승.', c:'#FF4D6A'},
@@ -879,14 +884,14 @@ function chooseLoad(w, el, sc) { const P = myP(); if (!P) return; const cur = pi
 function renderPick(snap, P) {
   const box = $('#pick'), open = pickOpen(snap, P); box.style.display = open ? 'block' : 'none'; if (!open) { hud.cache.pick = ''; return; }
   const sel = pickSel(P), wait = snap.ph === 'pre' ? Math.ceil(snap.pt) : Math.ceil(P.rT);
-  const head = snap.ph === 'pre' ? `장비 선택 · 시작까지 ${wait}초` : `장비 선택 · 부활까지 ${wait}초`;
-  const key = head + sel.w + ':' + sel.el + ':' + sel.s + ':' + P.el;
+  const key = wait + ':' + sel.w + ':' + sel.el + ':' + sel.s + ':' + P.el;
   if (hud.cache.pick === key) return; hud.cache.pick = key;
-  const bar = v => `<span class="bar"><i style="width:${v * 20}%"></i></span>`;
-  box.innerHTML = `<div class="ph">${head}</div><div class="pw">${PRIM.map((i, n) => { const [role, st] = WINFO[i]; return `<button type="button" class="wc${sel.w === i ? ' on' : ''}" data-w="${i}"><kbd>${n + 1}</kbd><b>${esc(WEP[i].n)}</b><small>${role}</small><div class="st"><span>피해</span>${bar(st[0])}<span>연사</span>${bar(st[1])}<span>사거리</span>${bar(st[2])}<span>기동</span>${bar(st[3])}</div></button>`; }).join('')}</div>
-  <div class="pe"><span>보조무기</span>${SECS.map((i, n) => `<button type="button" class="sc${sel.s === i ? ' on' : ''}" data-s="${i}"><kbd>${(n + 6) % 10}</kbd> ${esc(WEP[i].n)}<small>${WINFO[i][0]}</small></button>`).join('')}</div>
-  <div class="pe"><span>요원 ${sel.el !== P.el ? '<em>(바꾸면 궁극기 초기화)</em>' : ''}</span>${ELS.map((e, i) => `<button type="button" class="ri sm${sel.el === i ? ' on' : ''}" data-el="${i}" style="--c:${e.c}"><big>${e.g}</big><small>${e.n}</small></button>`).join('')}</div>
-  <div class="pf">숫자키 1~5 주무기 · 6~0 보조무기 · ← → 요원 · Esc 누르면 마우스로 선택 · 부활하면 이 장비로 고정돼요</div>`;
+  const card = (i, kb, on, data) => `<button type="button" class="gc${on ? ' on' : ''}" ${data}><kbd>${kb}</kbd><img src="${thumb(i)}" alt=""><b>${esc(WEP[i].n)}</b><small>${wstat(i)}</small></button>`;
+  box.innerHTML = `<div class="ph"><span>${snap.ph === 'pre' ? '라운드 준비' : '부활 대기'}</span><big>${wait}</big></div>
+  <div class="pg"><div><h4>주무기</h4><div class="gg">${PRIM.map((i, n) => card(i, n + 1, sel.w === i, `data-w="${i}"`)).join('')}</div></div>
+  <div><h4>보조무기</h4><div class="gg sm">${SECS.map((i, n) => card(i, (n + 6) % 10, sel.s === i, `data-s="${i}"`)).join('')}</div>
+  <h4>요원 ${sel.el !== P.el ? '<em>바꾸면 궁극기 0%</em>' : ''}</h4><div class="pr">${ELS.map((e, i) => `<button type="button" class="po${sel.el === i ? ' on' : ''}" data-el="${i}" style="--c:${e.c}"><img src="${portrait(i)}" alt=""><span>${e.n}</span></button>`).join('')}</div></div></div>
+  <div class="pf">부활하면 이 장비로 고정 · 숫자키 1~5 주무기 · 6~0 보조무기 · ← → 요원 · Esc 누르면 마우스로 클릭</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('#pick button'); if (!b) return; if (b.dataset.w) chooseLoad(+b.dataset.w, null); if (b.dataset.el) chooseLoad(null, +b.dataset.el); if (b.dataset.s) chooseLoad(null, null, +b.dataset.s); });
 
@@ -895,12 +900,12 @@ function shopOpen(snap, P) { return snap && P && snap.m === 'spk' && snap.ph ===
 function renderShop(snap, P) {
   const box = $('#shop'), open = shopOpen(snap, P); box.style.display = open ? 'block' : 'none'; if (!open) { hud.cache.shop = ''; return; }
   const key = Math.ceil(snap.pt) + ':' + P.cr + ':' + P.ld + ':' + P.se + ':' + P.ar; if (hud.cache.shop === key) return; hud.cache.shop = key;
-  const bar = v => `<span class="bar"><i style="width:${v * 20}%"></i></span>`;
-  box.innerHTML = `<div class="ph">구매 · ${Math.ceil(snap.pt)}초 <span class="cr">¤ ${P.cr}</span></div><div class="pw sh">${SHOP.map((it, i) => {
-    const owned = it.armor ? P.ar >= it.armor : it.sec ? P.se === it.w : P.ld === it.w, poor = P.cr < it.c;
-    const name = it.armor ? it.n : WEP[it.w].n, info = it.armor ? null : WINFO[it.w];
-    return `<button type="button" class="wc${owned ? ' on' : ''}${poor && !owned ? ' poor' : ''}" data-i="${i}">${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}<b>${esc(name)}</b><small>${owned ? '보유 중' : '¤ ' + it.c} · ${it.armor ? esc(it.d) : esc(info[0])}</small>${info ? `<div class="st"><span>피해</span>${bar(info[1][0])}<span>연사</span>${bar(info[1][1])}</div>` : ''}</button>`; }).join('')}</div>
-  <div class="pf">살아남으면 장비가 다음 라운드로 넘어가요 · 숫자키 또는 Esc 누르고 클릭 · 승리 +3000 / 패배 +1900~2900 / 킬 +200 / 설치 +300</div>`;
+  const cat = [['권총', it => it.sec], ['기관단총 · 산탄총', it => [1, 3].includes(it.w)], ['소총', it => [7, 0, 8].includes(it.w)], ['저격 · 기관총', it => [9, 2, 5].includes(it.w)], ['방어구', it => it.armor]];
+  const item = (it, i) => { const owned = it.armor ? P.ar >= it.armor : it.sec ? P.se === it.w : P.ld === it.w, poor = P.cr < it.c && !owned;
+    return `<button type="button" class="gc${owned ? ' on' : ''}${poor ? ' poor' : ''}" data-i="${i}">${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}${it.armor ? `<div class="arm">${it.armor === 50 ? '◆◆' : '◆'}</div>` : `<img src="${thumb(it.w)}" alt="">`}<b>${esc(it.armor ? it.n : WEP[it.w].n)}</b><small>${it.armor ? esc(it.d) : wstat(it.w)}</small><i class="pz">${owned ? '보유' : '¤ ' + it.c}</i></button>`; };
+  box.innerHTML = `<div class="ph"><span>구매 단계</span><big>${Math.ceil(snap.pt)}</big><span class="cr">¤ ${P.cr}</span></div>
+  <div class="sc5">${cat.map(([n, f]) => `<div><h4>${n}</h4>${SHOP.map((it, i) => f(it) ? item(it, i) : '').join('')}</div>`).join('')}</div>
+  <div class="pf">살아남으면 장비가 다음 라운드로 · 승리 +3000 / 패배 +1900~2900 / 킬 +200 / 설치 +300 · 숫자키 또는 Esc 누르고 클릭</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('#shop button'); if (b) { send({t: 'buy', i: +b.dataset.i}); sfx('tick'); } });
 
@@ -1143,14 +1148,14 @@ function setTab(t) { S.tab = t; document.querySelectorAll('#tabs button').forEac
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
 function roster(box, onPick) {
   box.innerHTML = '';
-  ELS.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ri' + (S.el === i ? ' on' : ''); b.style.setProperty('--c', e.c); b.title = e.n + ' · ' + e.el;
-    const g = document.createElement('big'); g.textContent = e.g; const n = document.createElement('small'); n.textContent = e.n; b.append(g, n);
+  ELS.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'po' + (S.el === i ? ' on' : ''); b.style.setProperty('--c', e.c); b.title = e.n + ' · ' + e.el;
+    const im = document.createElement('img'); im.src = portrait(i); im.alt = ''; const n = document.createElement('span'); n.textContent = e.n; b.append(im, n);
     b.onclick = () => { S.el = i; save(); renderAgent(); onPick && onPick(i); }; box.append(b); });
 }
 function renderAgent() {
-  const e = ELS[S.el]; document.documentElement.style.setProperty('--el', e.c);
-  $('#aEl').textContent = `원소 · ${e.el}`; $('#aName').textContent = e.n; $('#aName').style.color = e.c;
-  $('#aAbil').innerHTML = [['E', e.s[0][0], e.s[0][1], e.s[0][2] + '초'], ['Q', e.s[1][0], e.s[1][1], e.s[1][2] + '초'], ['X', e.u[0], e.u[1], '궁극기']].map(([k, n, d, c]) => `<div class="ab"><kbd>${k}</kbd><div><b>${esc(n)} <small style="color:var(--dim);font-weight:500">${c}</small></b><span>${esc(d)}</span></div></div>`).join('');
+  const e = ELS[S.el], role = ROLE[e.k]; document.documentElement.style.setProperty('--el', e.c);
+  $('#aEl').textContent = `${role[0]} · ${e.el} 원소`; $('#aName').textContent = e.n; $('#aName').style.color = e.c; $('#aBio').textContent = role[1];
+  $('#aAbil').innerHTML = [[1, 'E', e.s[0][0], e.s[0][1], e.s[0][2] + '초'], [2, 'Q', e.s[1][0], e.s[1][1], e.s[1][2] + '초'], [3, 'X', e.u[0], e.u[1], '궁극기']].map(([k, kk, n, d, c]) => `<div class="ab"><div class="abi">${icon(e.k, k, e.c)}<kbd>${kk}</kbd></div><div><b>${esc(n)} <small>${c}</small></b><span>${esc(d)}${(TARGETED[e.k] || []).includes(k) ? ' · 누르고 있으면 위치 미리보기' : ''}</span></div></div>`).join('');
   roster($('#roster')); if (S.view === 'lobby') roster($('#roster2'), i => send({t: 'pref', el: i}));
   $('#meChip').textContent = `${S.name || '요원'} · ${e.n}`;
 }
@@ -1159,7 +1164,7 @@ function renderModes() {
   for (const k of ['hyb', 'spk', 'ctl', 'dm']) {
     const md = MODES[k], maps = MAPS.map((m, i) => [m, i]).filter(([m]) => m.mode === k), on = MAPS[S.mapIdx].mode === k;
     const d = document.createElement('div'); d.className = 'mode' + (on ? ' on' : ''); d.style.setProperty('--mc', md.c); d.tabIndex = 0;
-    d.innerHTML = `<b>${md.n}</b><small>${md.d}</small><div class="maps">${maps.map(([m, i]) => `<button type="button" data-i="${i}" class="${i === S.mapIdx ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div>`;
+    d.innerHTML = `<b>${md.n}</b><small>${md.d}</small><div class="maps">${maps.map(([m, i]) => `<button type="button" data-i="${i}" class="${i === S.mapIdx ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div>${on ? `<small class="md">${esc(MAPS[S.mapIdx].desc || '')}</small>` : ''}`;
     d.onclick = ev => { const b = ev.target.closest('button'); S.mapIdx = b ? +b.dataset.i : (on ? S.mapIdx : maps[0][1]); save(); renderModes(); };
     box.append(d);
   }
@@ -1249,7 +1254,7 @@ function renderLobby() {
   st('#lCode', S.code); const map = MAPS[S.mapIdx], mode = map.mode;
   mapOptions($('#lMap')); $('#lMap').disabled = !S.isHost; $('#hostCtl').style.display = S.isHost ? 'flex' : 'none'; $('#bStart').style.display = S.isHost ? '' : 'none';
   st('#lMode', `${MODES[mode].n} · ${map.name}` + (mode === 'hyb' || mode === 'spk' ? ' · A팀 공격 / B팀 수비' : ''));
-  const card = p => { const e = ELS[p.el], tc = mode === 'dm' ? e.c : TEAMS[p.team].c; return `<div class="pc${p.id === S.myId ? ' me' : ''}" style="--c:${e.c};--tc:${tc}"><div class="tb"></div><div class="gl">${e.g}</div><b>${esc(p.name)}${p.id === 'host' ? ' ★' : ''}</b><small>${e.n} · ${e.el}${p.bot ? ' · 봇' : ''}</small></div>`; };
+  const card = p => { const e = ELS[p.el], tc = mode === 'dm' ? e.c : TEAMS[p.team].c; return `<div class="pc${p.id === S.myId ? ' me' : ''}" style="--c:${e.c};--tc:${tc}"><div class="tb"></div><img class="gl" src="${portrait(p.el)}" alt=""><b>${esc(p.name)}${p.id === 'host' ? ' ★' : ''}</b><small>${e.n} · ${e.el}${p.bot ? ' · 봇' : ''}</small></div>`; };
   const rows = mode === 'dm' ? [['개인전', '#56C978', S.lobby, 10]] : [[TEAMS[0].n + (mode === 'hyb' || mode === 'spk' ? ' · 공격' : ''), TEAMS[0].c, S.lobby.filter(p => p.team === 0), 5], [TEAMS[1].n + (mode === 'hyb' || mode === 'spk' ? ' · 수비' : ''), TEAMS[1].c, S.lobby.filter(p => p.team === 1), 5]];
   $('#lrows').innerHTML = rows.map(([n, c, list, max]) => `<div class="trow" style="--tc:${c}"><h3>${esc(n)} (${list.length}/${max})</h3><div class="cards">${list.map(card).join('')}${list.length < max ? '<div class="pc empty">빈 자리</div>' : ''}</div></div>`).join('');
   const mine = S.lobby.find(p => p.id === S.myId); if (mine) S.el = mine.el;
